@@ -328,6 +328,32 @@ async function savedSummary(path, bytes, extra = {}, ext = '') {
   return { content: [{ type: 'text', text: jsonText({ saved, bytes: bytes.length, ...extra }) }] };
 }
 
+// extract legge l'HTML lato server con css-select, non con il querySelector del
+// browser: i suoi errori («Unmatched selector: ="Born"», «Unknown pseudo-class
+// :-soup-contains») arrivavano grezzi e il modello riprovava a caso (issue #6).
+function selectServerSide(run, selector, what) {
+  try {
+    return run();
+  } catch (e) {
+    throw new Error(`Invalid selector for ${what}: ${selector} — ${e?.message ?? e}. `
+      + 'extract parses the page HTML server-side with css-select: plain CSS works, plus :contains("text") and :has(); '
+      + 'Playwright syntax (text=, >>), XPath, BeautifulSoup (:-soup-contains) and pseudo-elements do not.');
+  }
+}
+
+// net::ERR_HTTP_RESPONSE_CODE_FAILURE: il server ha risposto 4xx/5xx senza
+// corpo e Chrome mostra la sua pagina d'errore. Il messaggio non diceva quale
+// status (issue #6, 8 casi). L'estensione cattura già gli header della
+// risposta principale per get_response_headers: lo status si prende da lì, e
+// solo se l'URL è quello fallito.
+async function httpStatusNote(send, message) {
+  const m = /ERR_HTTP_RESPONSE_CODE_FAILURE loading (.+) \(tab (\d+) shows/.exec(message);
+  if (!m) return null;
+  const hdr = await send(MessageType.GET_RESPONSE_HEADERS, { tab_id: Number(m[2]) }).catch(() => null);
+  const status = hdr?.available && hdr.url === m[1] && hdr.status >= 400 ? `HTTP ${hdr.status}` : 'an HTTP error status';
+  return `the server answered ${status} with an empty body, so there is no page to read`;
+}
+
 const selectorField = (extra = '') => z.string()
   .describe(('CSS selector; ">>>" pierces shadow DOM. ' + extra).trim());
 // fill_form con invio: quanto aspettare che il testo della pagina cambi, ogni
@@ -1112,7 +1138,13 @@ export function registerTools(server, wsManager, caps = 'all', options = {}) {
       if (noJs && /^\s*(javascript|data|vbscript):/i.test(url)) {
         throw new Error(`Refusing to navigate to ${url.slice(0, 40)}: JavaScript evaluation is disabled (CHROME_BRIDGE_NO_JS)`);
       }
-      const data = await send(MessageType.NAVIGATE, { url, tab_id });
+      let data;
+      try {
+        data = await send(MessageType.NAVIGATE, { url, tab_id });
+      } catch (e) {
+        const note = await httpStatusNote(send, e?.message ?? '');
+        throw note ? new Error(`${e.message}: ${note}`) : e;
+      }
       // Il tab navigato diventa il default di sessione per i comandi successivi
       if (data?.tabId != null) sessionTabId = data.tabId;
       resetRefs(data?.tabId ?? tab_id);
@@ -1235,7 +1267,19 @@ export function registerTools(server, wsManager, caps = 'all', options = {}) {
     },
     async ({ code, tab_id, frame_id, max_length, timeout, save_to }) => {
       guardWrite(save_to);
-      const data = await send(MessageType.EXECUTE_JS, { code, tab_id, frame_id, ...(timeout ? { timeout } : {}) });
+      let data;
+      try {
+        data = await send(MessageType.EXECUTE_JS, { code, tab_id, frame_id, ...(timeout ? { timeout } : {}) });
+      } catch (e) {
+        // Il codice gira come script classico: await al primo livello è un
+        // SyntaxError (issue #6). Una IIFE async restituisce una promessa, che
+        // il tool già aspetta.
+        if (/await is only valid in async functions/.test(e?.message ?? '')) {
+          throw new Error(`${e.message}. Top-level await is not supported here: wrap the code as `
+            + '(async () => { ...; return value; })() and the promise is awaited up to timeout.');
+        }
+        throw e;
+      }
       if (save_to) {
         const value = data?.result;
         const isString = typeof value === 'string';
@@ -3438,12 +3482,12 @@ export function registerTools(server, wsManager, caps = 'all', options = {}) {
       if (typeof html !== 'string') throw new Error('Could not read page HTML');
       const root = parseHtml(html);
       const names = Object.keys(fields);
-      const nodes = root.querySelectorAll(item_selector);
+      const nodes = selectServerSide(() => root.querySelectorAll(item_selector), item_selector, 'item_selector');
       const items = nodes.slice(0, max_items ?? 50).map((node) => {
         const row = {};
         for (const name of names) {
           const { selector, attr } = fields[name];
-          const el = selector ? node.querySelector(selector) : node;
+          const el = selector ? selectServerSide(() => node.querySelector(selector), selector, `fields.${name}`) : node;
           const value = el ? (attr ? el.getAttribute(attr) : el.text.trim().replace(/\s+/g, ' ')) : null;
           row[name] = value ?? null;
         }
