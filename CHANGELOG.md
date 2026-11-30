@@ -28,6 +28,42 @@ finestra app con le sole sessioni, poi `tab_action close` sulla home (sola nel
 suo popup) la chiude subito. La finestra resta di tipo `app` e accetta schede
 nuove con `tab_action duplicate`. Il difetto (timeout muto) resta da chiudere.
 
+## 1.33.2 — 2026-11-30
+
+Three error messages from the field observations of issue #6 (14 errors sent
+on 2026-11-20) now say what to do next. Server only: the extension manifest
+stays 1.32.9 and the Chrome Web Store is skipped. Task cb-issue-6-7-30-11.
+
+### Fixed
+
+- **`navigate` names the HTTP status behind
+  `net::ERR_HTTP_RESPONSE_CODE_FAILURE`**, the most frequent error of the
+  issue (8 times). Chrome raises it when the server answers 4xx/5xx with an
+  empty body, and shows its own error page; the message did not say which
+  status. The server now reads it from the main-frame headers the extension
+  already captures for `get_response_headers` (only when their URL is the one
+  that failed) and appends «the server answered HTTP 404 with an empty body,
+  so there is no page to read». It works with every extension version that has
+  `get_response_headers`.
+- **`extract` explains a selector its server-side parser refuses.** `extract`
+  reads the HTML with css-select, not with the browser's `querySelector`, and
+  its errors arrived raw: «Unmatched selector: ="Born"», «Unknown pseudo-class
+  :-soup-contains», «Expected name, found ..» (9 times). Now: «Invalid selector
+  for item_selector (or fields.<name>): <selector> — <parser message>», plus
+  what the parser takes: plain CSS, `:contains("text")` and `:has()`; not
+  Playwright syntax, XPath, BeautifulSoup pseudo-classes or pseudo-elements.
+- **`execute_js` with a top-level `await`** failed with «await is only valid in
+  async functions and the top level bodies of modules»: the code runs as a
+  classic script. The error now adds how to write it,
+  `(async () => { ...; return value; })()`, whose promise the tool already
+  awaits up to `timeout`.
+
+The other errors of the issue were already handled by earlier releases (click
+on no match fails since 1.23.4, a refused connection fails `navigate` since
+1.23.4, a closed `tab_id` names `get_tabs`), were wrong selectors on pages that
+did not have those elements, or were setup states whose message already says
+the fix (user scripts toggle, page CSP, extension not connected).
+
 ### Internal
 
 - `observe/` synced from claude-observe 3f264f6, whose `sync.py` no longer
@@ -35,7 +71,7 @@ nuove con `tab_action duplicate`. Il difetto (timeout muto) resta da chiudere.
   `/chrome-bridge:observe` without it. Only `observe/SOURCE` changes. Task
   claude-observe-senza-allowed-tools-24-11.
 
-### Plugin, after 1.33.1
+### Plugin
 
 - `plugin/README.md`: the directory edition (tag `directory-1.33.1`, with
   `plugin/` at the root of the tree) needs a README of its own, or the
