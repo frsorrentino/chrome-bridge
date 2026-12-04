@@ -1840,7 +1840,11 @@ export function registerTools(server, wsManager, caps = 'all', options = {}) {
       tab_id: tabId,
     },
     async ({ action, preset, width, height, left, top, state, tab_id , zoom}) => {
-      const data = await send(MessageType.VIEWPORT_RESIZE, { preset, width, height, left, top, state, read_only: (action ?? 'set') === 'get', tab_id });
+      // Solo zoom: niente da ridimensionare, il viewport si legge. L'estensione
+      // rifiutava la chiamata vuota e lo zoom non partiva (nota chrome-bridg-46c37878).
+      const resize = [preset, width, height, left, top, state].some((v) => v != null);
+      const readOnly = (action ?? 'set') === 'get' || (!resize && zoom != null);
+      const data = await send(MessageType.VIEWPORT_RESIZE, { preset, width, height, left, top, state, read_only: readOnly, tab_id });
       // set_zoom era un tool a sé, a zero usi: lo zoom è una dimensione del viewport come le altre
       if (zoom != null) data.zoom = await send(MessageType.SET_ZOOM, { factor: zoom, reset: zoom === 1, tab_id });
       return {

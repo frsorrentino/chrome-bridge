@@ -86,3 +86,23 @@ test('viewport_resize senza action continua a ridimensionare come prima', async 
   assert.equal(vp.params.preset, 'mobile');
   assert.notEqual(vp.params.read_only, true);
 });
+
+// Nota observe chrome-bridg-46c37878 (27/11): {zoom} da solo falliva con
+// «Provide preset, width, height, left, top or state» e lo zoom non partiva.
+// La descrizione presenta zoom come una dimensione del viewport fra le altre.
+test('viewport_resize con solo zoom applica lo zoom senza chiedere un ridimensionamento', async () => {
+  const { handlers, sent } = build((type, params) => {
+    if (type === MessageType.VIEWPORT_RESIZE && !params.read_only
+      && [params.preset, params.width, params.height, params.left, params.top, params.state].every((v) => v == null)) {
+      throw new Error('Provide preset, width, height, left, top or state');
+    }
+    if (type === MessageType.SET_ZOOM) return { factor: params.factor };
+    return { actual: { viewportWidth: 1280 } };
+  });
+  const res = await handlers.get('viewport_resize').handler({ action: 'set', zoom: 1.5, tab_id: 9 });
+  const zoom = sent.find((m) => m.type === MessageType.SET_ZOOM);
+  assert.equal(zoom?.params.factor, 1.5);
+  const vp = sent.find((m) => m.type === MessageType.VIEWPORT_RESIZE);
+  assert.equal(vp.params.read_only, true, 'senza dimensioni il viewport si legge, non si ridimensiona');
+  assert.deepEqual(JSON.parse(res.content[0].text).zoom, { factor: 1.5 });
+});
