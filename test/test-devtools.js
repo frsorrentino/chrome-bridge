@@ -1344,6 +1344,39 @@ async function testCloseUnresponsive() {
 }
 
 // 1.29.3: ogni tool con un selettore attraversa tre shadow root con ">>>".
+async function testPopup() {
+  const tab = await wsManager.sendCommand(MessageType.CREATE_TAB, { url: `${FIXTURE_URL}popup`, active: true });
+  const tab_id = tab.id;
+  await new Promise((r) => setTimeout(r, 800));
+  const opened = () => wsManager.sendCommand(MessageType.EXECUTE_JS, { code: 'document.body.dataset.opened ?? null', tab_id }).then((d) => d.result);
+  const closePopups = async () => {
+    const tabs = await wsManager.sendCommand(MessageType.GET_TABS, {});
+    for (const t of (Array.isArray(tabs) ? tabs : tabs.tabs ?? [])) {
+      if (String(t.url).endsWith('/plain')) await wsManager.sendCommand(MessageType.TAB_ACTION, { action: 'close', tab_id: t.id }).catch(() => {});
+    }
+  };
+  try {
+    const d = await wsManager.sendCommand(MessageType.CLICK, { selector: '#open', tab_id });
+    if (await opened() !== '0') throw new Error(`il browser ha concesso il popup al clic sintetico (data-opened=${await opened()}): il test non prova niente`);
+    if (d.popup_blocked !== true) throw new Error(`popup_blocked assente: ${JSON.stringify(d)}`);
+    if (!/trusted: true/.test(d.hint ?? '')) throw new Error(`manca il suggerimento trusted: ${d.hint}`);
+    ok('click sintetico: popup bloccato riportato con il suggerimento trusted');
+  } catch (e) { fail('click sintetico: popup bloccato riportato con il suggerimento trusted', e.message); }
+  try {
+    const d = await wsManager.sendCommand(MessageType.CLICK, { selector: '#plain', tab_id });
+    if ('popup_blocked' in d) throw new Error(`popup_blocked su un clic senza popup: ${JSON.stringify(d)}`);
+    ok('click sintetico senza popup: nessun popup_blocked');
+  } catch (e) { fail('click sintetico senza popup: nessun popup_blocked', e.message); }
+  try {
+    const d = await wsManager.sendCommand(MessageType.CLICK, { selector: '#open', trusted: true, tab_id });
+    await new Promise((r) => setTimeout(r, 500));
+    if (await opened() !== '1') throw new Error(`il clic trusted non ha aperto il popup: ${JSON.stringify(d)}`);
+    ok('click trusted: il popup si apre');
+  } catch (e) { fail('click trusted: il popup si apre', e.message); }
+  await closePopups();
+  await wsManager.sendCommand(MessageType.TAB_ACTION, { action: 'close', tab_id }).catch(() => {});
+}
+
 async function testShadowSelectors() {
   const tab = await wsManager.sendCommand(MessageType.CREATE_TAB, { url: `${FIXTURE_URL}shadow-tools`, active: true });
   const tab_id = tab.id;
@@ -1436,6 +1469,16 @@ const EXAMPLE_HTML = '<!doctype html><html><head><title>Example Domain</title><m
   + '<body><div><h1>Example Domain</h1><p>This domain is for use in documentation examples without needing permission.</p>'
   + '<p><a href="https://www.iana.org/help/example-domains">Learn more</a></p></div></body></html>';
 let FIXTURE_URL = 'https://example.com/';
+
+// cb-popup-trusted-03-12: «L'anteprima non ha aperto Tag Assistant (popup
+// bloccato dal click sintetico)». Il pulsante apre un popup con window.open e
+// scrive in data-opened se il browser l'ha concesso.
+const POPUP_HTML = '<!doctype html><html><body>'
+  + '<button id="open" style="width:200px;height:80px">apri</button>'
+  + '<button id="plain" style="width:200px;height:80px">niente</button>'
+  + '<script>document.getElementById("open").onclick = () => {'
+  + ' const w = window.open("/plain", "cbpopup", "width=400,height=300");'
+  + ' document.body.dataset.opened = w ? "1" : "0"; };</script></body></html>';
 // PNG di rumore: Chrome esclude dall'LCP le immagini a bassa entropia, e un
 // riquadro a tinta unita non diventava mai candidato.
 const HERO_PNG = (() => {
@@ -1497,6 +1540,7 @@ async function startFixture() {
     if (req.url === '/shadow-tools') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); res.end(SHADOW_TOOLS_HTML); return; }
     if (req.url === '/capture') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); res.end(CAPTURE_HTML); return; }
     if (req.url === '/hung') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); res.end('<!doctype html><html><body><button id="b" style="width:200px;height:80px">hung</button><script>addEventListener("beforeunload", (e) => { e.preventDefault(); e.returnValue = ""; });</script></body></html>'); return; }
+    if (req.url === '/popup') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); res.end(POPUP_HTML); return; }
     if (req.url === '/plain') { res.writeHead(200, { 'content-type': 'text/csv' }); res.end('x,y\n'); return; }
     if (req.url === '/attachment') { res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-disposition': 'attachment; filename="dal server.bin"' }); res.end(Buffer.from([0, 1, 2, 255])); return; }
     if (req.url === '/upload-shadow') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); res.end(UPLOAD_SHADOW_HTML); return; }
@@ -1537,6 +1581,7 @@ async function main() {
     // CHROME_BRIDGE_E2E_ONLY=webmcp|shadow: solo quel blocco, senza l'intera suite.
     suite: {
       if (process.env.CHROME_BRIDGE_E2E_ONLY === 'webmcp') { await testWebmcp(); break suite; }
+      if (process.env.CHROME_BRIDGE_E2E_ONLY === 'popup') { await testPopup(); break suite; }
       if (process.env.CHROME_BRIDGE_E2E_ONLY === 'shadow') { await testUploadShadow(); await testShadowSelectors(); break suite; }
 
       // Original 8 tests
@@ -1615,6 +1660,7 @@ async function main() {
       // 1.29.3
       await testUploadShadow();
       await testShadowSelectors();
+      await testPopup();
 
       // 1.30
       await testCaptureDownloads();

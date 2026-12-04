@@ -951,20 +951,42 @@ async function cmdClick({ selector, tab_id, frame_id, force = false, button = 'l
       const clickCount = Math.max(1, Number(times) || 1);
       const base = { bubbles: true, cancelable: true, clientX: cx, clientY: cy, button: right ? 2 : 0, buttons: right ? 2 : 1 };
 
-      for (let i = 0; i < clickCount; i++) {
-        const opts = { ...base, detail: i + 1 };
-        el.dispatchEvent(new PointerEvent('pointerdown', opts));
-        el.dispatchEvent(new MouseEvent('mousedown', opts));
-        el.dispatchEvent(new PointerEvent('pointerup', opts));
-        el.dispatchEvent(new MouseEvent('mouseup', opts));
-        if (right) el.dispatchEvent(new MouseEvent('contextmenu', opts));
-        else el.click();
+      // Un clic sintetico non dà l'attivazione utente: il blocco popup di
+      // Chrome rifiuta window.open, che torna null, e il clic sembrava riuscito
+      // («L'anteprima non ha aperto Tag Assistant», 03/12). window.open si
+      // osserva solo durante gli eventi; con noopener/noreferrer torna null
+      // anche quando apre, quindi quelle chiamate non contano.
+      const realOpen = window.open;
+      let popupBlocked = false;
+      window.open = function (...a) {
+        const w = realOpen.apply(this, a);
+        if (!w && !/\bno(opener|referrer)\b/i.test(String(a[2] ?? ''))) popupBlocked = true;
+        return w;
+      };
+      try {
+        for (let i = 0; i < clickCount; i++) {
+          const opts = { ...base, detail: i + 1 };
+          el.dispatchEvent(new PointerEvent('pointerdown', opts));
+          el.dispatchEvent(new MouseEvent('mousedown', opts));
+          el.dispatchEvent(new PointerEvent('pointerup', opts));
+          el.dispatchEvent(new MouseEvent('mouseup', opts));
+          if (right) el.dispatchEvent(new MouseEvent('contextmenu', opts));
+          else el.click();
+        }
+        // dblclick non è implicito nei due click: va emesso a parte, ed è quello
+        // che seleziona una parola o apre un editor inline.
+        if (!right && clickCount >= 2) el.dispatchEvent(new MouseEvent('dblclick', { ...base, detail: 2 }));
+      } finally {
+        window.open = realOpen;
       }
-      // dblclick non è implicito nei due click: va emesso a parte, ed è quello
-      // che seleziona una parola o apre un editor inline.
-      if (!right && clickCount >= 2) el.dispatchEvent(new MouseEvent('dblclick', { ...base, detail: 2 }));
 
-      return { clicked: true, button: right ? 'right' : 'left', count: clickCount, tagName: el.tagName, text: el.textContent?.substring(0, 100) };
+      return {
+        clicked: true, button: right ? 'right' : 'left', count: clickCount, tagName: el.tagName, text: el.textContent?.substring(0, 100),
+        ...(popupBlocked && {
+          popup_blocked: true,
+          hint: 'The page tried to open a popup (window.open) and Chrome blocked it: a synthetic click carries no user activation. Repeat the click with trusted: true.',
+        }),
+      };
     },
     args: [selector, force, button, count],
     world: 'MAIN',

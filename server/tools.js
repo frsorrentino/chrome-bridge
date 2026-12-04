@@ -1295,14 +1295,15 @@ export function registerTools(server, wsManager, caps = 'all', options = {}) {
     'Click an element by CSS selector or by a ref (n1, n2…) from get_interactives or navigate. A real pointer sequence: it can submit, '
       + 'open a dialog or navigate — use wait_after. Not idempotent; a native confirm() blocks the bridge: handle_dialogs first. '
       + 'Returns page_changed (url, title and DOM deltas: nodes, text, open, expanded, checked, dialogs, focus): the effect, without a screenshot; '
-      + 'when the click opens or reveals something, the refs of the visible interactives follow, no get_interactives needed.',
+      + 'when the click opens or reveals something, the refs of the visible interactives follow, no get_interactives needed. '
+      + 'popup_blocked means Chrome stopped the popup the click opened: repeat with trusted.',
     {
       selector: z.string().optional().describe('CSS selector; ">>>" pierces shadow DOM. Ignored when ref is given'),
       ref:      z.string().optional().describe('From get_interactives, e.g. "n3"'),
       force:    z.boolean().optional().default(false).describe('Click even if occluded'),
       button:   z.enum(['left', 'right']).optional().default('left').describe('right opens the page context menu instead of activating the element'),
       count:    z.number().optional().default(1).describe('2 emits dblclick after the two clicks, which is what selects a word or opens an editor'),
-      trusted:  z.boolean().optional().default(false).describe('Real browser input (isTrusted) via chrome.debugger, main frame only: for widgets that ignore synthetic clicks'),
+      trusted:  z.boolean().optional().default(false).describe('Real input (isTrusted) via chrome.debugger, main frame only: for widgets that ignore synthetic clicks and for popups (window.open)'),
       wait_after: waitAfter,
       tab_id:   tabId,
       frame_id: frameId,
