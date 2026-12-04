@@ -28,6 +28,28 @@ finestra app con le sole sessioni, poi `tab_action close` sulla home (sola nel
 suo popup) la chiude subito. La finestra resta di tipo `app` e accetta schede
 nuove con `tab_action duplicate`. Il difetto (timeout muto) resta da chiudere.
 
+## 1.34.0 — 2026-12-04
+
+A synthetic click that makes Chrome block a popup now says so. The extension
+changes, so `extension/manifest.json` goes to 1.34.0 and this release goes to
+the Chrome Web Store. Task cb-popup-trusted-03-12.
+
+### Added
+
+- **`click` reports `popup_blocked`.** A synthetic click carries no user
+  activation, so Chrome's popup blocker refuses the `window.open` the page
+  calls in its click handler, and the click answered `clicked: true` as if
+  nothing had gone wrong («the preview did not open Tag Assistant»). The
+  synthetic click now watches `window.open` while it dispatches its events;
+  when the call returns `null` the result carries `popup_blocked: true` and a
+  hint to repeat with `trusted: true`, whose real input does open the popup.
+  Calls with `noopener` or `noreferrer` do not count: they return `null` even
+  when the popup opens. A popup opened later, after an asynchronous step, is
+  not seen.
+- The descriptions of `click` and of its `trusted` parameter name popups.
+- e2e: `CHROME_BRIDGE_E2E_ONLY=popup` runs the three popup checks (blocked and
+  reported, no report without a popup, trusted opens it).
+
 ## 1.33.3 — 2026-12-04
 
 Triage of the 51 new field observations since 2026-11-18: one real defect,
