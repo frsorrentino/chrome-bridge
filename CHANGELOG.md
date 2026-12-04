@@ -28,6 +28,27 @@ finestra app con le sole sessioni, poi `tab_action close` sulla home (sola nel
 suo popup) la chiude subito. La finestra resta di tipo `app` e accetta schede
 nuove con `tab_action duplicate`. Il difetto (timeout muto) resta da chiudere.
 
+## 1.33.3 — 2026-12-04
+
+Triage of the 51 new field observations since 2026-11-18: one real defect,
+fixed here. Server only: the extension manifest stays 1.32.9 and the Chrome Web
+Store is skipped. Task cb-observe-smistamento-03-12.
+
+### Fixed
+
+- **`viewport_resize` with only `zoom`** failed with «Provide preset, width,
+  height, left, top or state» and the zoom was never applied, although the
+  description presents zoom as one viewport dimension among the others
+  (`set_zoom` was folded into it). With no size, position or state the
+  viewport is now read, not resized, and the zoom is applied.
+
+The other 50 observations: Chrome refusing `chrome.debugger` on a tab that
+holds another extension's frame (28 calls in 4 observations, the message names
+the cause and the remedy since 1.32.3), `STALE_REF` doing its job, closed tabs,
+selectors absent from the page, Playwright or XPath syntax already reported as
+such, and two already fixed (`:has-text` as «Invalid selector» in 1.32.3, the
+HTTP status of `ERR_HTTP_RESPONSE_CODE_FAILURE` in 1.33.2).
+
 ## 1.33.2 — 2026-11-30
 
 Three error messages from the field observations of issue #6 (14 errors sent
