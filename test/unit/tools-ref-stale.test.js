@@ -115,3 +115,27 @@ test('con il selettore niente controllo e nessuna query in più', async () => {
   await handlers.get('click')({ selector: '#x' });
   assert.equal(sent.filter((s) => s.type === MessageType.QUERY_DOM).length, 0);
 });
+
+// selector e ref insieme: le descrizioni di click e type_text dicono
+// «Ignored when ref is given», ma resolveTarget faceva vincere il selettore e
+// il ref spariva in silenzio. Nota observe chrome-bridg-6b134edb (07/12/2026):
+// click con un selettore scritto a mano che non trovava niente e un ref
+// valido accanto, «Element not found» sul selettore. fill_form usava già il ref.
+for (const [tool, type] of [['click', MessageType.CLICK], ['type_text', MessageType.TYPE_TEXT], ['hover', MessageType.HOVER]]) {
+  test(`${tool} con selector e ref: vale il ref, come dice la descrizione`, async () => {
+    const page = { snapshot: [btn('Salva')], now: { [SEL]: dom('button', 'Salva') } };
+    const { handlers, sent } = setup(page);
+    const ref = await refOf(handlers);
+    await handlers.get(tool)({ selector: '#scritto-a-mano > div', ref, text: 'x' });
+    const action = sent.find((s) => s.type === type);
+    assert.equal(action.params.selector, SEL);
+  });
+}
+
+test('selector e ref insieme: il controllo STALE_REF vale anche lì', async () => {
+  const page = { snapshot: [btn('Elimina Alfa')], now: { [SEL]: dom('button', 'Elimina Beta') } };
+  const { handlers, sent } = setup(page);
+  const ref = await refOf(handlers);
+  await assert.rejects(handlers.get('click')({ selector: '#altro', ref }), /STALE_REF/);
+  assert.equal(clicks(sent), 0);
+});
