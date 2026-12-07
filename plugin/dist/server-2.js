@@ -592,6 +592,9 @@ function observedProcedure(name, d) {
   return lines.join('\n') + '\n';
 }
 
+// Errori di executeScript su pagine chiuse alle estensioni (vedi blockedPageMessage).
+const BLOCKED_PAGE = /^(Cannot access a chrome:\/\/ URL|Cannot access a chrome-extension:\/\/ URL of different extension|The extensions gallery cannot be scripted)/;
+
 function registerTools(server, wsManager, caps = 'all', options = {}) {
   const startedAt = Date.now();
   const noJs = Boolean(options.noJs);
@@ -708,6 +711,24 @@ function registerTools(server, wsManager, caps = 'all', options = {}) {
   // recording sarebbero rumore: registra il tool, non le sue query.
   let recordSuppressed = 0;
 
+  // Pagine dove Chrome non lascia entrare script di estensioni: chrome://,
+  // Chrome Web Store, pagine di altre estensioni. executeScript rispondeva
+  // «Cannot access a chrome:// URL» e basta: senza tab_id il modello non
+  // sapeva nemmeno quale scheda fosse (nota observe chrome-bridg-8ae5c8ad).
+  // Il messaggio resta in testa; si aggiungono scheda, URL e rimedio.
+  async function blockedPageMessage(raw, tab_id) {
+    let tab = null;
+    try {
+      const tabs = await wsManager.sendCommand(MessageType.GET_TABS, {});
+      const list = Array.isArray(tabs) ? tabs : [];
+      tab = tab_id != null ? list.find((t) => t.id === tab_id) : list.find((t) => t.active);
+    } catch { /* senza elenco schede resta il rimedio */ }
+    const where = tab ? `tab ${tab.id} shows ${tab.url}` : 'the target tab shows a browser page';
+    return `${raw.replace(/\.$/, '')} — ${where}, where Chrome lets no extension run scripts. `
+      + 'Navigate that tab to a web page, or pass the tab_id of one (get_tabs lists them); '
+      + 'without tab_id the tool acts on the tab last navigated in this session, else the active tab.';
+  }
+
   const send = async (type, params = {}) => {
     if (recording && !recordSuppressed && !RECORD_EXCLUDE.has(type)) {
       const { tab_id: _tab, ...rest } = params;
@@ -724,7 +745,10 @@ function registerTools(server, wsManager, caps = 'all', options = {}) {
       // fallisce fino al prossimo navigate. Un solo ritentativo sulla tab
       // attiva salva un turno intero al modello.
       const gone = /No tab with id|No active tab|No tab found/i.test(err?.message ?? '');
-      if (!gone) throw err;
+      if (!gone) {
+        if (BLOCKED_PAGE.test(err?.message ?? '')) err.message = await blockedPageMessage(err.message, params.tab_id);
+        throw err;
+      }
       // tab_id esplicito di una scheda chiusa: il messaggio nudo faceva
       // ritentare lo stesso id (note di claude-observe, ottobre).
       if (!implicitTab) {
@@ -833,9 +857,11 @@ function registerTools(server, wsManager, caps = 'all', options = {}) {
   }
 
   // Selettore e frame del bersaglio. Con un ref il frame viene dal ref; un
-  // frame_id esplicito diverso è un errore, non un click altrove.
+  // frame_id esplicito diverso è un errore, non un click altrove. Con
+  // selector e ref insieme vale il ref, come dicono le descrizioni («Ignored
+  // when ref is given») e come già faceva fill_form: prima vinceva il
+  // selettore e il ref spariva in silenzio (nota observe chrome-bridg-6b134edb).
   function resolveTarget(selector, ref, tab_id, frame_id) {
-    if (selector) return { selector, frame_id };
     if (ref) {
       const reg = interactivesRefs.get(refsKey(tab_id));
       const entry = reg?.byRef.get(ref);
@@ -852,6 +878,7 @@ function registerTools(server, wsManager, caps = 'all', options = {}) {
       }
       return { selector: entry.selector, frame_id: entry.frame || frame_id };
     }
+    if (selector) return { selector, frame_id };
     throw new Error('Either selector or ref is required');
   }
 
@@ -892,7 +919,7 @@ function registerTools(server, wsManager, caps = 'all', options = {}) {
   // resolveTarget più il controllo STALE_REF quando il bersaglio è un ref.
   async function freshTarget(selector, ref, tab_id, frame_id) {
     const t = resolveTarget(selector, ref, tab_id, frame_id);
-    if (!selector && ref) await assertFresh(ref, t, tab_id);
+    if (ref) await assertFresh(ref, t, tab_id);
     return t;
   }
 

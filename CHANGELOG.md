@@ -28,6 +28,35 @@ finestra app con le sole sessioni, poi `tab_action close` sulla home (sola nel
 suo popup) la chiude subito. La finestra resta di tipo `app` e accetta schede
 nuove con `tab_action duplicate`. Il difetto (timeout muto) resta da chiudere.
 
+## 1.34.1 — 2026-12-07
+
+Triage of the 14 new field observations of 2026-12-07: two real defects, fixed
+here; the other twelve are Chrome limits or selectors that did not match the
+page, already answered by the existing messages. Server only: the extension
+manifest stays 1.34.0 and the Chrome Web Store is skipped. Task
+cb-observe-smistamento-07-12.
+
+### Fixed
+
+- **`selector` and `ref` together: the ref wins, as documented.** The
+  descriptions of `click` and `type_text` say the selector is "ignored when ref
+  is given", but the target resolution checked the selector first and dropped
+  the ref without a word: a hand-written selector that matched nothing failed
+  with «Element not found» while a valid ref sat next to it. The ref now wins
+  in `click`, `type_text`, `hover` and the actions of the motion tools, as it
+  already did in `fill_form`, and the STALE_REF check runs on it.
+- **Pages closed to extensions name the tab and the remedy.** On a `chrome://`
+  page, the Chrome Web Store or another extension's page, every tool that runs
+  a script in the page answered Chrome's bare «Cannot access a chrome:// URL»:
+  with no `tab_id` the caller could not tell which tab had been used. The error
+  now keeps Chrome's text and adds the tab id, its URL and what to do (navigate
+  it to a web page, or pass the `tab_id` of one).
+
+### Changed
+
+- `observe/` synced from claude-observe be00263: project and session names are
+  generalized in every outgoing report.
+
 ## 1.34.0 — 2026-12-04
 
 A synthetic click that makes Chrome block a popup now says so. The extension
