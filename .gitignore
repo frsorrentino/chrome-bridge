@@ -12,3 +12,10 @@ evals/results/
 
 # campioni grezzi dei benchmark: sul branch bench-results, non su main (il portale della directory legge al massimo 512 file)
 bench/results/
+
+# build della demo debug (node build.mjs), rigenerati dai setup del bench
+bench/debug/dist/
+docs/store/demo-debug/dist/
+
+# riassunti automatici di supervisor delle sessioni chiuse senza consegne
+docs/riassunto-*.md
