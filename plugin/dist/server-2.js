@@ -753,7 +753,22 @@ function registerTools(server, wsManager, caps = 'all', options = {}) {
       // ritentare lo stesso id (note di claude-observe, ottobre).
       if (!implicitTab) {
         if (/No tab with id/i.test(err.message) && !/get_tabs/.test(err.message)) {
-          err.message = `${err.message.replace(/\.$/, '')} — the tab was closed or replaced: get_tabs lists the open ones and why this one ended; omit tab_id for the active tab`;
+          // Chrome sostituisce l'id con prerender e alcuni discard e l'estensione
+          // ne tiene la nuova in replaced_by (get_tabs ended, dalla 1.18): dirla
+          // qui risparmia il turno di get_tabs (nota chrome-bridg-edd86c4d).
+          // Un'estensione precedente risponde con l'array: resta il rimando.
+          const id = Number(/No tab with id:?\s*(\d+)/i.exec(err.message)?.[1]);
+          let ending = null;
+          if (id) {
+            try {
+              const tabs = await wsManager.sendCommand(MessageType.GET_TABS, { ended: [id] });
+              ending = (!Array.isArray(tabs) && tabs?.ended?.[id]) || null;
+            } catch { /* il messaggio generico basta */ }
+          }
+          const base = err.message.replace(/\.$/, '');
+          err.message = ending?.reason === 'replaced' && ending.replaced_by
+            ? `${base} — tab ${id} was replaced by tab ${ending.replaced_by} (Chrome swaps the id on prerender and some discards): repeat the call with tab_id ${ending.replaced_by}`
+            : `${base} — the tab was closed or replaced: get_tabs lists the open ones and why this one ended; omit tab_id for the active tab`;
         }
         throw err;
       }

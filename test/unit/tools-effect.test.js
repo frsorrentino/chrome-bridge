@@ -170,3 +170,27 @@ test('tab_id di una scheda chiusa: l\'errore indica get_tabs', async () => {
   await assert.rejects(handlers.get('tab_action').handler({ action: 'reload', tab_id: 483601807 }),
     (e) => /No tab with id: 483601807/.test(e.message) && /get_tabs/.test(e.message) && /closed/.test(e.message));
 });
+
+// Nota claude-observe chrome-bridg-edd86c4d (execute_js ×4, più get_interactives
+// e upload_file sullo stesso id): quando Chrome sostituisce la scheda (prerender,
+// alcuni discard) l'estensione ne registra la nuova in replaced_by, ma l'errore
+// diceva solo «closed or replaced: get_tabs…», un turno in più per scoprirla.
+test('tab_id di una scheda sostituita: l\'errore nomina la scheda che l\'ha presa', async () => {
+  const { handlers, sent } = build((t, p) => {
+    if (t === MessageType.GET_TABS) return { tabs: [{ id: 9 }], ended: { 5: { reason: 'replaced', replaced_by: 9 } } };
+    throw new Error('No tab with id: 5.');
+  });
+  await assert.rejects(handlers.get('tab_action').handler({ action: 'reload', tab_id: 5 }),
+    (e) => /No tab with id: 5/.test(e.message) && /replaced by tab 9/.test(e.message) && /tab_id 9/.test(e.message));
+  const asked = sent.find((s) => s.type === MessageType.GET_TABS);
+  assert.deepEqual(asked?.params?.ended, [5]);
+});
+
+test('tab_id di una scheda chiusa a mano: resta il rimando a get_tabs, niente scheda inventata', async () => {
+  const { handlers } = build((t) => {
+    if (t === MessageType.GET_TABS) return { tabs: [{ id: 9 }], ended: { 5: { reason: 'closed' } } };
+    throw new Error('No tab with id: 5.');
+  });
+  await assert.rejects(handlers.get('tab_action').handler({ action: 'reload', tab_id: 5 }),
+    (e) => /get_tabs/.test(e.message) && /closed/.test(e.message) && !/replaced by tab/.test(e.message));
+});
