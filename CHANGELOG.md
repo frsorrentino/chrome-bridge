@@ -28,6 +28,25 @@ finestra app con le sole sessioni, poi `tab_action close` sulla home (sola nel
 suo popup) la chiude subito. La finestra resta di tipo `app` e accetta schede
 nuove con `tab_action duplicate`. Il difetto (timeout muto) resta da chiudere.
 
+## 1.34.2 — 2026-12-11
+
+Triage of the 11 new field observations of 2026-12-07/11: no defect (seven
+Chrome limits or stale tab ids and refs, four site selectors), one message
+made shorter to act on. Server only: the extension manifest stays 1.34.0 and
+the Chrome Web Store is skipped. Task cb-replaced-by-11-12.
+
+### Changed
+
+- **A tab replaced by Chrome names the tab that took its place.** Chrome swaps
+  the tab id on prerender and some discards; the extension already recorded
+  the new id, but a call with the old `tab_id` only said «the tab was closed
+  or replaced: get_tabs lists…», one more turn to find it (observation
+  chrome-bridg-edd86c4d: `execute_js` four times, then `get_interactives` and
+  `upload_file` on the same id). On «No tab with id» the server now asks
+  `get_tabs` why the tab ended and, when it was replaced, the error says
+  «tab N was replaced by tab M … repeat the call with tab_id M». A tab closed
+  by hand keeps the pointer to `get_tabs`.
+
 ## 1.34.1 — 2026-12-07
 
 Triage of the 14 new field observations of 2026-12-07: two real defects, fixed
