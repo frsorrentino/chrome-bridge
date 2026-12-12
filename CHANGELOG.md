@@ -28,6 +28,33 @@ finestra app con le sole sessioni, poi `tab_action close` sulla home (sola nel
 suo popup) la chiude subito. La finestra resta di tipo `app` e accetta schede
 nuove con `tab_action duplicate`. Il difetto (timeout muto) resta da chiudere.
 
+## 1.35.0 — 2026-12-12
+
+Without the plugin the server now offers to send its error reports, to the
+user and only after their yes. Server only: the extension manifest stays
+1.34.0 and the Chrome Web Store is skipped. Task
+chrome-bridge-observe-npm-12-12.
+
+### Added
+
+- **The error-report offer reaches npm users.** The server already recorded
+  the errors of its own tools in the claude-observe log, but only the plugin
+  ever offered to send them: from npm, Cursor or any other client the offer
+  never came. The server now proposes under the same rules as claude-observe
+  (a few errors piled up, one waiting a few days, a defect or high-severity
+  record, the same error three times in a session; at most once a week). The
+  offer goes to the user, never to the model alone: with MCP elicitation the
+  client shows the anonymized text and four choices (Send anonymously,
+  Always anonymous, Not now, Never); without it, a line in `get_status` and
+  once in a tool result points to `npx -p chrome-bridge-mcp chrome-bridge
+  observe`, which shows the text and sends only after a yes typed in a real
+  terminal. The draft is the one of claude-observe (one line per text, no
+  parameter values, home paths, emails, URL queries, secrets, file or project
+  names), checked against the Python copy on the same records. No tool the
+  model can call sends anything. Off with `CHROME_BRIDGE_OBSERVE=off`,
+  `{"enabled": false}` or `{"tools": {"chrome-bridge": {"propose": false}}}`
+  in `~/.config/claude-observe/config.json`.
+
 ## 1.34.2 — 2026-12-11
 
 Triage of the 11 new field observations of 2026-12-07/11: no defect (seven

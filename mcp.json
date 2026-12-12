@@ -8,7 +8,7 @@
         "--prefix",
         "${PLUGIN_DATA}",
         "-y",
-        "chrome-bridge-mcp@1.34.2"
+        "chrome-bridge-mcp@1.35.0"
       ]
     }
   }
