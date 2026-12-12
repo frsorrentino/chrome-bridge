@@ -77,8 +77,9 @@ the two failed Chrome launches under machine load included, with their cause) an
 
 ## The schema cost, and why it grew
 
-The 43 core tools cost ≈11.7k tokens of `tools/list`; all 66 cost ≈19.2k
-(`npm run measure`, 2026-10-01). Core is every tool used in 101 real sessions;
+The 46 core tools cost ≈14.4k tokens of `tools/list`; all 69 cost ≈22.1k
+(`npm run measure`, 2026-12-12; ≈11.7k and ≈19.2k for 43 and 66 tools on
+2026-10-01). Core is every tool used in 101 real sessions;
 the 17 never used there sit in six optional caps (`audits`, `visual`,
 `network`, `storage`, `dom`, `files`), and the six motion and performance
 tools added on 2026-10-01 in a seventh (`perf`, ≈2.8k tokens). The agent switches them on

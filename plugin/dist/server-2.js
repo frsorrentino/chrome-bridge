@@ -595,6 +595,17 @@ function observedProcedure(name, d) {
 // Errori di executeScript su pagine chiuse alle estensioni (vedi blockedPageMessage).
 const BLOCKED_PAGE = /^(Cannot access a chrome:\/\/ URL|Cannot access a chrome-extension:\/\/ URL of different extension|The extensions gallery cannot be scripted)/;
 
+// Quattro gruppi di tool vicini (Glama, TDQS del 06/12/2026: disambiguazione
+// 3/5, «the boundaries are conceptual rather than structural»): ogni tool del
+// gruppo chiude la descrizione con la stessa riga, che dice quando si usa
+// ciascuno, nominandoli tutti. Una riga per gruppo, non un paragrafo per tool.
+const PICK = {
+  shots: 'Pick: screenshot = the viewport; element_screenshot = one element or region, zoomable; full_page_screenshot = the whole page, scrolled; screenshot_diff = changes against a baseline.',
+  read: 'Pick: read_page = page text or markdown; extract = repeated cards or lists as records; extract_table = a <table> as rows; query_dom = elements of a known selector; find_text = where given words are; get_interactives = click and type targets with refs.',
+  net: 'Pick: monitor_network = watch requests; network_rules = block, stub or rewrite them; track_events = decode analytics beacons; http_request = send one with the user\'s cookies.',
+  perf: 'Pick: audit = many quick checks in one call; lighthouse = Lighthouse scores (launch mode); perf_trace = load speed (LCP, INP); frames = smoothness during an action; animations = what animates, with its settings.',
+};
+
 function registerTools(server, wsManager, caps = 'all', options = {}) {
   const startedAt = Date.now();
   const noJs = Boolean(options.noJs);
@@ -1248,7 +1259,7 @@ function registerTools(server, wsManager, caps = 'all', options = {}) {
     'screenshot',
     'Screenshot of the visible viewport only (PNG), at the current scroll position, or one per viewport preset with presets. Read-only. '
       + 'Activates the tab in the background without stealing window focus, then restores the previous tab. '
-      + 'Downscaled to ≤1568px: for fine print, element_screenshot with scale.',
+      + 'Downscaled to ≤1568px. ' + PICK.shots,
     {
       tab_id: tabId,
       save_to: saveToField('the PNG'),
@@ -1447,7 +1458,7 @@ function registerTools(server, wsManager, caps = 'all', options = {}) {
     'read_page',
     'Read the page as text (default), markdown, raw HTML, or accessibility tree. Read-only. markdown keeps headings, links and '
       + 'tables at a fraction of the HTML cost. Expensive on big pages: HTML on a large table costs tens of thousands of tokens '
-      + 'for data you filter anyway — prefer extract_table/extract for repeated content, get_interactives for click targets.',
+      + 'for data you filter anyway. ' + PICK.read,
     {
       mode:       _enum(['text', 'markdown', 'html', 'accessibility']).default('text').describe('text strips markup; markdown keeps headings/links/tables far cheaper than html; accessibility = a11y tree'),
       tab_id:     tabId,
@@ -1517,8 +1528,7 @@ function registerTools(server, wsManager, caps = 'all', options = {}) {
   server.tool(
     'query_dom',
     'Query DOM elements by CSS selector, returning structure, attributes, bounding rect and, with properties, computed styles. '
-      + 'Use it when you already have a selector (no match: count 0); to find one, get_interactives or find_text; '
-      + 'for the rule that set a style, get_css_styles.',
+      + 'No match: count 0. For the rule that set a style, get_css_styles. ' + PICK.read,
     {
       selector: string().describe('CSS selector; ">>>" pierces shadow DOM. Matches all, not just the first'),
       properties: array(string()).optional().describe('Computed styles to include, e.g. ["color"]'),
@@ -1655,7 +1665,7 @@ function registerTools(server, wsManager, caps = 'all', options = {}) {
   server.tool(
     'monitor_network',
     'Monitor network requests. source=page: XHR/fetch hook (installed on first call); source=browser: all requests incl. static assets; source=websocket: connections and messages. format=har exports HAR 1.2. '
-      + 'It only observes: to block, stub or rewrite requests use network_rules, to send one yourself http_request.',
+      + 'It only observes. ' + PICK.net,
     {
       clear: boolean().optional().default(false).describe('Clear buffer after read'),
       source: _enum(['page', 'browser', 'websocket']).optional().default('page').describe('page: XHR/fetch only; browser: static assets too; websocket: connections and messages'),
@@ -1942,8 +1952,7 @@ function registerTools(server, wsManager, caps = 'all', options = {}) {
   server.tool(
     'element_screenshot',
     'Screenshot cropped to one element or to a viewport region (PNG), optionally enlarged. Read-only. '
-      + 'The cheapest image in the set, because it carries only the box you asked for — and with scale the way '
-      + 'to read fine print: crop the box, zoom it, verify.',
+      + 'The cheapest image: only the box you asked for; with scale it reads fine print. ' + PICK.shots,
     {
       selector: string().optional().describe('CSS selector; ">>>" pierces shadow DOM. The element is scrolled into view first'),
       region: object({ x: number(), y: number(), width: number(), height: number() }).optional()
@@ -1966,7 +1975,7 @@ function registerTools(server, wsManager, caps = 'all', options = {}) {
     'full_page_screenshot',
     'Full-page capture by scrolling: stitched segments of ~2 viewports (≤1568px), or one image per viewport with stitch=false. '
       + 'Expensive: ~2.7k image tokens per segment, only max_segments returned, the rest via segment_offset. '
-      + 'Reading the text you need is cheaper by an order of magnitude — prefer read_page, extract or find_text unless layout is the question.',
+      + 'Reading the text instead is ten times cheaper (read_page, extract) unless layout is the question. ' + PICK.shots,
     {
       max_scrolls: number().optional().default(20).describe('Cap on scroll steps: a taller page is captured only up to here'),
       delay: number().optional().default(500).describe('ms between captures (min 500, Chrome quota)'),
@@ -2150,8 +2159,7 @@ function registerTools(server, wsManager, caps = 'all', options = {}) {
       + 'composited_estimate guesses whether only transform/opacity/filter move (an estimate, not the compositor\'s answer); fade_only marks '
       + 'opacity-only fades, what prefers-reduced-motion should leave. Without duration_ms: what runs now. With duration_ms: records every '
       + 'animation that starts in the window, optionally after an action (hover, click, scroll, key), since a 150 ms transition is over '
-      + 'before a second call. Refuses on a hidden page. Pair with emulate_media reducedMotion to check the reduced version; '
-      + 'how smoothly they run is frames.',
+      + 'before a second call. Refuses on a hidden page. Pair with emulate_media reducedMotion to check the reduced version. ' + PICK.perf,
     {
       scope: string().optional().describe('CSS selector: only animations on this element or inside it'),
       duration_ms: number().optional().describe('Record for this many ms (max 30000) instead of a snapshot'),
@@ -2188,7 +2196,7 @@ function registerTools(server, wsManager, caps = 'all', options = {}) {
       + 'for the window only), and the slowest interaction (INP for the window, split into input delay, processing, presentation; needs trusted input, synthetic events have no interaction id). '
       + 'Optionally runs an action (click, hover, scroll, key) right after recording starts. Animations that started are counted too. '
       + 'Compositor-only animations can stay smooth while the main thread drops frames. Refuses on a hidden page: rAF and observers stop there. '
-      + 'For load speed use perf_trace; for the settings of each animation, animations.',
+      + PICK.perf,
     {
       duration_ms: number().optional().default(3000).describe('Recording window in ms (max 30000)'),
       action: motionAction,
@@ -2262,7 +2270,7 @@ function registerTools(server, wsManager, caps = 'all', options = {}) {
       + 'function responsible, long animation frames. The raw trace goes to a JSON file (path and size in the result) that DevTools > '
       + 'Performance can load. action record (default) = start, reload unless reload: false, optional action, wait duration_ms, stop. '
       + 'start/stop bracket anything else done meanwhile. Uses chrome.debugger: Chrome shows its debugging bar while tracing; in launch '
-      + 'mode nobody sees it. Refuses on a hidden page. For smoothness during an interaction use frames, for scores lighthouse.',
+      + 'mode nobody sees it. Refuses on a hidden page. ' + PICK.perf,
     {
       action: _enum(['record', 'start', 'stop']).optional().default('record').describe('record does start → wait → stop in one call'),
       reload: boolean().optional().describe('Reload the page right after tracing starts (default true for record, false for start)'),
@@ -2410,7 +2418,7 @@ function registerTools(server, wsManager, caps = 'all', options = {}) {
     'lighthouse',
     'Run a full Lighthouse audit (performance included, unlike chrome-devtools-mcp, plus accessibility, best practices, SEO) and return '
       + 'scores, the five lab metrics and the failing audits that weigh most; the full report goes to .report.json and .report.html files. '
-      + `Works ${LAUNCH_ONLY}. Loads the URL in a new tab of that browser; takes 20-60 s; the first call downloads Lighthouse through npx.`,
+      + `Works ${LAUNCH_ONLY}. Loads the URL in a new tab of that browser; takes 20-60 s; the first call downloads Lighthouse through npx. ${PICK.perf}`,
     {
       url: string().optional().describe('Page to audit; omitted = the URL of the target tab'),
       categories: array(_enum(['performance', 'accessibility', 'best-practices', 'seo'])).optional().describe('Subset of categories; omitted = all four'),
@@ -2617,7 +2625,7 @@ function registerTools(server, wsManager, caps = 'all', options = {}) {
   server.tool(
     'find_text',
     'Find text on the page: parent selector, context, visibility, position per match. Attaches nearby interactive elements (with refs for click/type_text/hover) for the first visible match. '
-      + 'Use it when you know the words on screen but not the selector (query_dom needs one); no match returns count 0.',
+      + 'Use it when you know the words on screen but not the selector; no match returns count 0. ' + PICK.read,
     {
       text: string().describe('Literal text to find, not a regex'),
       case_sensitive: boolean().optional().default(false).describe('Match case exactly'),
@@ -2657,7 +2665,7 @@ function registerTools(server, wsManager, caps = 'all', options = {}) {
   server.tool(
     'network_rules',
     'Network interception, browser-wide, survives reloads until cleared: block, redirect, set/remove headers, stub a synthetic body, or record real API responses and replay them with forced errors/latency (local helper; from HTTPS pages the stub host must be trusted). '
-      + 'It changes traffic, while monitor_network only observes it and http_request sends one request; each rule comes back as added, list shows them, clear removes them all.',
+      + 'Each rule comes back as added, list shows them, clear removes them all. ' + PICK.net,
     {
       action: _enum(['block', 'redirect', 'modify_header', 'stub', 'record', 'replay', 'list', 'clear']).describe('record saves the page\'s API responses (url_filter) as a fixture, replay serves them with overrides; list/clear'),
       name: string().optional().describe('Fixture name for record/replay'),
@@ -2741,7 +2749,7 @@ function registerTools(server, wsManager, caps = 'all', options = {}) {
   // --- screenshot_diff ---
   server.tool(
     'screenshot_diff',
-    'Visual regression: save a named baseline (viewport, element, or a PNG such as the design mockup) and compare later — changed-pixel % and a red-highlighted diff; or compare_urls: production vs staging in this tab, pixels plus text diff, logged-in pages included. Baselines are in-memory (lost on service worker restart).',
+    'Visual regression: save a named baseline (viewport, element, or a PNG such as the design mockup) and compare later — changed-pixel % and a red-highlighted diff; or compare_urls: production vs staging in this tab, pixels plus text diff, logged-in pages included. Baselines are in-memory (lost on service worker restart). ' + PICK.shots,
     {
       action: _enum(['baseline', 'compare', 'compare_urls', 'list', 'clear']).describe('baseline stores, compare measures against it, compare_urls diffs url_a vs url_b here, clear drops baselines'),
       name: string().optional().default('default').describe('Baseline id: reuse the same one to compare across runs'),
@@ -2801,7 +2809,7 @@ function registerTools(server, wsManager, caps = 'all', options = {}) {
   server.tool(
     'track_events',
     'Decode the tracking beacons the page fired (GA4, Meta Pixel, Google Ads, TikTok, LinkedIn, Pinterest, Microsoft Ads, GTM, Hotjar, Clarity) '
-      + 'from the browser network log: one line per event with its key params. Read-only; POST-body params are flagged, not decoded.',
+      + 'from the browser network log: one line per event with its key params. Read-only; POST-body params are flagged, not decoded. ' + PICK.net,
     {
       clear: boolean().optional().default(false).describe('Clear the browser log first — call it right before the action you want to observe'),
       wait_ms: number().optional().default(0).describe('Time to wait before reading, for beacons sent after the action'),
@@ -2976,7 +2984,7 @@ function registerTools(server, wsManager, caps = 'all', options = {}) {
     'One-call page audit, pick the kinds: accessibility, keyboard (tab order and focus issues), SEO, security headers, broken links, '
       + 'Core Web Vitals, unused CSS, resources (which plugin/theme/module/host slows the page), cache (is the CDN serving the new version). '
       + 'A summary line per kind; with save_to the full Markdown report with every finding. Read-only. '
-      + 'For one deep look at load speed use perf_trace, for Lighthouse scores lighthouse.',
+      + PICK.perf,
     {
       kinds: array(_enum(AUDIT_KINDS)).optional().default(DEFAULT_KINDS).describe('Default skips keyboard, css (slow, approximate), resources and cache'),
       save_to: saveToField('the full Markdown report'),
@@ -3058,8 +3066,7 @@ function registerTools(server, wsManager, caps = 'all', options = {}) {
     'Read a real <table> as JSON: thead cells become keys, each row an object. '
       + 'Only for tabular markup — `where` filters rows server-side, so one matching row out of 1500 '
       + 'costs a few hundred bytes instead of the whole document. `row_count` is the table total, '
-      + '`match_count` how many rows passed the filter. No table at index is an error saying how many the selector found; '
-      + 'for cards and lists use extract.',
+      + '`match_count` how many rows passed the filter. No table at index is an error saying how many the selector found. ' + PICK.read,
     {
       selector: string().optional().default('table').describe('The table to read; ">>>" pierces shadow DOM'),
       index: number().optional().default(0).describe('Which table to take when the selector matches several, 0-based'),
@@ -3234,7 +3241,7 @@ function registerTools(server, wsManager, caps = 'all', options = {}) {
     'HTTP request sent from the browser, with the logged-in user\'s cookies: fetches what a server-side request gets a login page for '
       + '(invoices, authenticated JSON, exports). Text bodies inline (capped by max_length); save_to writes the bytes — the way to read a PDF, '
       + 'since read_page returns nothing on a PDF tab, and the way to save any file that has a URL: no click on Download, '
-      + 'no browser download, no "Save as" dialog.',
+      + 'no browser download, no "Save as" dialog. ' + PICK.net,
     {
       url: string().describe('Absolute URL. Cookies are sent for its origin'),
       method: _enum(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD']).optional().default('GET').describe('HEAD fetches headers only, without the body'),
@@ -3442,9 +3449,9 @@ function registerTools(server, wsManager, caps = 'all', options = {}) {
   // --- get_interactives ---
   server.tool(
     'get_interactives',
-    'List actionable elements (buttons, links, inputs, [role], [onclick]) with ready-to-use CSS selector, label, position, flags. Prefer this over dumping HTML to discover selectors. '
+    'List actionable elements (buttons, links, inputs, [role], [onclick]) with ready-to-use CSS selector, label, position, flags. '
       + 'Document order, cut at limit (count equal to limit: there may be more), each with a ref (n1, n2…) for click, type_text and hover. '
-      + 'The full list also names the WebMCP tools the page declares, if any.',
+      + 'The full list also names the WebMCP tools the page declares, if any. ' + PICK.read,
     {
       scope: string().optional().describe('Limit search (CSS selector)'),
       limit: number().optional().default(100).describe('Max elements returned; raise it on a dense page'),
@@ -3548,7 +3555,7 @@ function registerTools(server, wsManager, caps = 'all', options = {}) {
     'Read repeated non-tabular structures — product cards, list items, search results — as one record per item: '
       + 'item_selector matches the repeating block, fields map output names to selectors relative to it. '
       + 'Read-only, deterministic, parsed server-side from the main-document HTML. Default output: total and shown, '
-      + 'then one tab-separated row per item under the field names; a field with no match is empty (null in json).',
+      + 'then one tab-separated row per item under the field names; a field with no match is empty (null in json). ' + PICK.read,
     {
       item_selector: string().describe('CSS selector matching each item'),
       fields: record(string(), object({
