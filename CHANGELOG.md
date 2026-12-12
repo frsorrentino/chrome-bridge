@@ -28,6 +28,26 @@ finestra app con le sole sessioni, poi `tab_action close` sulla home (sola nel
 suo popup) la chiude subito. La finestra resta di tipo `app` e accetta schede
 nuove con `tab_action duplicate`. Il difetto (timeout muto) resta da chiudere.
 
+## 1.35.1 — 2026-12-12
+
+Clearer boundaries between neighbouring tools, for the model and for Glama's
+scoring. Server only: the extension manifest stays 1.34.0 and the Chrome Web
+Store is skipped. Task chrome-bridge-glama-disambiguazione-12-12.
+
+### Changed
+
+- **One "Pick:" line per group of overlapping tools.** Glama's tool
+  definition score gave disambiguation 3 out of 5 and named four groups whose
+  boundaries were "conceptual rather than structural": the screenshots
+  (`screenshot`, `element_screenshot`, `full_page_screenshot`,
+  `screenshot_diff`), page reading (`read_page`, `extract`, `extract_table`,
+  `query_dom`, `find_text`, `get_interactives`), network (`monitor_network`,
+  `network_rules`, `track_events`, `http_request`) and audits and performance
+  (`audit`, `lighthouse`, `perf_trace`, `frames`, `animations`). Every tool of
+  a group now ends with the same line, which says when to use each member and
+  names them all; the scattered hints it replaces are gone. Same 69 tools and
+  names; `tools/list` grows 4.3% on the core set and 3.8% on all tools.
+
 ## 1.35.0 — 2026-12-12
 
 Without the plugin the server now offers to send its error reports, to the
