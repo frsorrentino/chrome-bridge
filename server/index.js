@@ -13,6 +13,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { WSManager } from './ws-manager.js';
 import { registerTools } from './tools.js';
 import { createObserver } from './observe.js';
+import { createOfferer } from './observe-offer.js';
 import { BRANDED_CHROME_HINT, launchBrowser } from './launcher.js';
 import { INSTRUCTIONS } from './instructions.js';
 import { DEFAULT_PORT, VERSION } from './protocol.js';
@@ -150,7 +151,15 @@ async function main() {
   // Errori dei tool annotati in locale (formato claude-observe) quando nessun
   // hook del plugin li vede: vedi server/observe.js.
   const observe = createObserver({ version: VERSION });
-  session.tools = registerTools(mcpServer, wsManager, parseCaps(), { ...parseSecurity(), observe, cdpPort: browser ? browser.cdpPort : null });
+  // Senza il plugin il server propone anche l'invio delle note, all'utente e
+  // solo dopo il suo sì (server/observe-offer.js); col plugin lo fa l'hook.
+  const offer = observe ? createOfferer({ server: mcpServer.server, version: VERSION }) : null;
+  session.tools = registerTools(mcpServer, wsManager, parseCaps(), { ...parseSecurity(), observe, offer, cdpPort: browser ? browser.cdpPort : null });
+  if (offer) {
+    // Alla connessione, come il SessionStart del plugin: le capability del client sono note.
+    const prev = mcpServer.server.oninitialized;
+    mcpServer.server.oninitialized = () => { prev?.(); offer.check(); };
+  }
 
   // 4. Avvia il trasporto stdio MCP
   const transport = new StdioServerTransport();

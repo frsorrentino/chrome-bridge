@@ -317,15 +317,23 @@ with a count.
   as a defect), a line at the end of a turn tells you so, and Claude may offer
   to send them as one GitHub issue: it shows the anonymized text first and
   sends only what you choose. `/chrome-bridge:observe send` does the same on
-  demand; `list`, `mark` and `add` read and triage the log. The server alone
-  never sends or offers anything.
+  demand; `list`, `mark` and `add` read and triage the log.
+- **Without the plugin** (npm, Cursor, other MCP clients) the server makes the
+  same offer, under the same rules, to you and never to the model alone: with
+  MCP elicitation the client shows you the anonymized text and four choices
+  (Send anonymously, Always anonymous, Not now, Never); without it, a line in
+  `get_status` and once in a tool result points to
+  `npx -p chrome-bridge-mcp chrome-bridge observe`, which shows the text and
+  sends only after a yes typed in a terminal. No tool the model can call
+  sends anything.
 - **Security observations** (a read or write outside the perimeter, a secret
   exposed, unwanted code execution, data leaving the computer) never enter a
   public issue: `/chrome-bridge:observe send --security` prepares a private
   vulnerability report for the maintainers, see [SECURITY.md](SECURITY.md).
 - **Turn it off:** `{"enabled": false}` in `~/.config/claude-observe/config.json`
   (every plugin that uses claude-observe), or `CHROME_BRIDGE_OBSERVE=off` for
-  the server. Keep the log but stop the offers: `{"propose": false}`.
+  the server. Keep the log but stop the offers: `{"propose": false}` (every
+  plugin), or `{"tools": {"chrome-bridge": {"propose": false}}}`.
 
 ## Troubleshooting
 

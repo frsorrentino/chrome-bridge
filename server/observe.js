@@ -137,7 +137,7 @@ export function boxDir(config, env = process.env) {
 }
 
 // L'account è la cartella di config di Claude Code: il confine fra organizzazioni.
-function accountName(env) {
+export function accountName(env) {
   return basename(env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude'));
 }
 
@@ -206,7 +206,7 @@ const pendingPath = (dir) => join(dir, `${TOOL}.pending.jsonl`);
  * Legge, incorpora le voci in attesa, aggiorna e riscrive il file. Va
  * chiamata con i lock presi. null = file di formato più nuovo, non toccato.
  */
-export function applyEntry(dir, entry, config, nowSec = Date.now() / 1000) {
+export function applyEntry(dir, entry, config, nowSec = Date.now() / 1000, mark = null) {
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   chmodSync(dir, 0o700);
   const path = join(dir, `${TOOL}.jsonl`);
@@ -236,6 +236,12 @@ export function applyEntry(dir, entry, config, nowSec = Date.now() / 1000) {
     } catch { /* riga rotta: si salta */ }
   }
   const r = entry ? applyRecord(recs, entry.id, entry.fields, entry.example, Math.round(nowSec * 1000) / 1000) : null;
+  // L'invio riuscito (observe-offer.js): i record inviati diventano reported,
+  // come report() di observe.py, e non si propongono più.
+  if (mark?.ids?.length) {
+    const ids = new Set(mark.ids);
+    for (const x of recs) if (ids.has(x.id)) { x.status = 'reported'; x.reported = String(mark.where ?? '').slice(0, 200); }
+  }
   const kept = rotate(recs, config, nowSec);
   const tmp = `${path}.tmp`;
   const fd = openSync(tmp, 'w', 0o600);
@@ -297,7 +303,7 @@ const EXIT_BUSY = 75;
 // `flock -x <dir>/.lock`, lo stesso lock di fcntl.flock in observe.py. Le
 // copie distribuite fino ad a787654 prendono solo quello: così nuove e vecchie
 // convivono. Dentro, il figlio prende la cartella di lock e scrive.
-function writeUnderFlock(dir, entry, env, deadline) {
+function writeUnderFlock(dir, entry, env, deadline, mark = null) {
   const wait = String(Math.max(1, Math.ceil((deadline - Date.now()) / 1000)));
   return new Promise((resolve) => {
     const child = spawn('flock', ['-x', '-w', wait, '-E', String(EXIT_BUSY), join(dir, '.lock'), process.execPath, SELF, '--write'], {
@@ -305,7 +311,7 @@ function writeUnderFlock(dir, entry, env, deadline) {
     });
     child.on('error', () => resolve('no-flock'));
     child.on('exit', (code) => resolve(code === 0 ? 'ok' : code === EXIT_BUSY ? 'busy' : 'failed'));
-    child.stdin.end(JSON.stringify({ dir, entry, deadline }));
+    child.stdin.end(JSON.stringify({ dir, entry, deadline, mark }));
   });
 }
 
@@ -337,14 +343,29 @@ export function createObserver({ env = process.env, version = '' } = {}) {
   };
 }
 
+/**
+ * Segna come reported i record inviati, con gli stessi due lock di una
+ * scrittura. Torna false se il lock resta occupato oltre l'attesa (10 s): i
+ * record restano da inviare, meglio una proposta in più che un invio perso.
+ */
+export async function markReported(dir, ids, where, env = process.env) {
+  const config = loadConfig(env);
+  const deadline = Date.now() + 10000;
+  let how = await writeUnderFlock(dir, null, env, deadline, { ids, where });
+  if (how === 'no-flock') {
+    how = (await withDirLock(dir, () => applyEntry(dir, null, config, Date.now() / 1000, { ids, where }), deadline)) === BUSY ? 'busy' : 'ok';
+  }
+  return how === 'ok';
+}
+
 // Modalità figlio: `node observe.js --write` con {dir, entry, deadline} su stdin.
 if (process.argv[1] === SELF && process.argv[2] === '--write') {
   let input = '';
   process.stdin.on('data', (d) => { input += d; });
   process.stdin.on('end', () => {
     try {
-      const { dir, entry, deadline } = JSON.parse(input);
-      withDirLock(dir, () => applyEntry(dir, entry, loadConfig(process.env)), deadline)
+      const { dir, entry, deadline, mark } = JSON.parse(input);
+      withDirLock(dir, () => applyEntry(dir, entry, loadConfig(process.env), Date.now() / 1000, mark), deadline)
         .then((r) => process.exit(r === BUSY ? EXIT_BUSY : 0), () => process.exit(1));
     } catch {
       process.exit(1);

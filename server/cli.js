@@ -19,7 +19,7 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { realpathSync } from 'node:fs';
 import { basename, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DEFAULT_PORT, MessageType, createCommand, getTimeout } from './protocol.js';
+import { DEFAULT_PORT, MessageType, VERSION, createCommand, getTimeout } from './protocol.js';
 import { consoleLines, networkLines, interactivesLines, linksLines } from './formatters.js';
 import { runAssert } from './assertions.js';
 import { checkLinksBatch } from './link-checker.js';
@@ -512,6 +512,7 @@ Examples:
   chrome-bridge audit --kinds a11y,seo,links --out audit.md
   chrome-bridge export --file login.jsonl --out tests/login.spec.ts
   chrome-bridge list-tools --format json     # every tool, optional groups included: group, annotations, inputSchema; no server needed
+  chrome-bridge observe                      # the anonymized error reports waiting to be sent: shows the text, sends only after your yes typed here
   chrome-bridge evidence --url https://copycat.example --out fascicolo/   # screenshot, DOM, HAR, headers, hashes; redacted
   chrome-bridge watch --wait deploy --timeout 3600 && notify-send 'deploy done'   # after watch action=add name=deploy
   chrome-bridge fill_form --from contacts.csv --map '{"#name":"name","#email":"email"}' --url https://crm/new --submit '#save' --assert-text Saved
@@ -547,6 +548,13 @@ async function main() {
   const argv = process.argv.slice(2);
   if (!argv.length || argv[0] === '--help' || argv[0] === '-h' || argv[0] === 'help') {
     printHelp();
+    return;
+  }
+  // observe: le note d'errore da inviare (server/observe-offer.js), senza
+  // server né Chrome; invia solo dopo un sì scritto in un terminale.
+  if (argv[0] === 'observe') {
+    const { runObserveCli } = await import('./observe-offer.js');
+    process.exitCode = await runObserveCli(argv.slice(1), { version: VERSION });
     return;
   }
   const { command, params, opts } = parseCliArgs(argv);

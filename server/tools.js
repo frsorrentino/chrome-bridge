@@ -611,18 +611,30 @@ export function registerTools(server, wsManager, caps = 'all', options = {}) {
   // Un errore del tool (eccezione, o risultato isError) va all'osservatore,
   // che lo annota in locale senza i valori dei parametri (server/observe.js).
   // L'errore arriva comunque al chiamante, uguale.
+  // Senza il plugin, l'offerente (server/observe-offer.js) propone all'utente
+  // l'invio delle note: qui riceve solo gli errori e, per un client senza
+  // elicitation, mette una volta la riga per l'utente in un risultato. Inviare
+  // non è mai compito di un tool.
   const observer = options.observe ?? null;
-  const observed = (name, handler) => (observer ? async (args, extra) => {
+  const offer = options.offer ?? null;
+  const noted = (name, args, text, ms) => {
+    const done = observer ? observer.error(name, args, text, ms) : Promise.resolve();
+    if (offer) Promise.resolve(done).then(() => offer.onError(name, args, text)).catch(() => {});
+  };
+  const observed = (name, handler) => (observer || offer ? async (args, extra) => {
     const t0 = Date.now();
     try {
       const out = await handler(args, extra);
       if (out?.isError) {
         const text = (out.content ?? []).find((c) => c.type === 'text')?.text ?? '';
-        observer.error(name, args, text, Date.now() - t0);
+        noted(name, args, text, Date.now() - t0);
+      } else {
+        const line = offer?.takeResultLine();
+        if (line && Array.isArray(out?.content)) out.content.push({ type: 'text', text: line });
       }
       return out;
     } catch (err) {
-      observer.error(name, args, err?.message ?? String(err), Date.now() - t0);
+      noted(name, args, err?.message ?? String(err), Date.now() - t0);
       throw err;
     }
   } : handler);
@@ -1120,6 +1132,8 @@ export function registerTools(server, wsManager, caps = 'all', options = {}) {
             uptime_sec: Math.round((Date.now() - startedAt) / 1000),
             ...(webmcp && { webmcp: { active: webmcp.active, ...(!webmcp.active && { enable: WEBMCP_ENABLE }) } }),
             ...(enabledNow && { enabled: enabledNow }),
+            // Proposta d'invio delle note aperta, per un client senza elicitation: è per l'utente.
+            ...(offer?.statusLine() && { observe_offer: offer.statusLine() }),
           }),
         }],
       };
