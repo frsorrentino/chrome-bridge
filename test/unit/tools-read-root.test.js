@@ -69,7 +69,7 @@ test('upload_file: le cartelle delle credenziali sono rifiutate per posizione, n
   // Il percorso non serve che esista: basta che realpath lo risolva. ~/.ssh
   // di solito c'è; se manca il test verifica solo che non passi.
   const target = join(homedir(), '.ssh', 'known_hosts');
-  await assert.rejects(handlers.get('upload_file').handler({ selector: 'input', path: target }), /key or credential file|ENOENT/);
+  await assert.rejects(handlers.get('upload_file').handler({ selector: 'input', path: target }), /key or credential file|No file at/);
 });
 
 test('upload_file con radice: passa solo quello che sta sotto, anche una chiave', async () => {
