@@ -740,12 +740,13 @@ export function registerTools(server, wsManager, caps = 'all', options = {}) {
   // questo, e allora resta il messaggio di prima.
   async function timeoutMessage(raw, tab_id) {
     let info = null;
+    let timer;
     try {
       info = await Promise.race([
         wsManager.sendCommand(MessageType.GET_PAGE_INFO, tab_id != null ? { tab_id } : {}),
-        new Promise((r) => setTimeout(r, 2000).unref?.()),
+        new Promise((r) => { timer = setTimeout(r, 2000); }),
       ]);
-    } catch { /* resta il messaggio di prima */ }
+    } catch { /* resta il messaggio di prima */ } finally { clearTimeout(timer); }
     if (info?.visibility !== 'hidden') return raw;
     return `${raw.split(' — ')[0]} — the page is hidden (window minimized, covered or in the background): Chrome slows its timers `
       + 'and stops rendering, so waits and async scripts stall. Bring the window on screen, or create_tab new_window with bounds, then retry.';
