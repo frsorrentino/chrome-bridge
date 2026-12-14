@@ -28,6 +28,33 @@ finestra app con le sole sessioni, poi `tab_action close` sulla home (sola nel
 suo popup) la chiude subito. La finestra resta di tipo `app` e accetta schede
 nuove con `tab_action duplicate`. Il difetto (timeout muto) resta da chiudere.
 
+## 1.36.0 — 2026-12-14
+
+Fixes from two field reports (GitHub issues #8 and #9). The extension
+changes: manifest 1.36.0, new Chrome Web Store package. Task
+chrome-bridge-issue-8-9-14-12.
+
+### Fixed
+
+- **`viewport_resize` with bounds partly off screen.** Chrome refuses a window
+  that would end up more than half outside the visible screen, and the tool
+  passed on its error («Bounds must be at least 50% within visible screen
+  space») without saying how far to move. On that refusal only, the window is
+  now moved inside the screen it is on (shrunk only when larger than the
+  screen), and the result carries `adjusted` with the requested bounds, the
+  applied ones and the screen area. Bounds Chrome accepts, such as those on
+  another monitor, are applied as before.
+- **A command that timed out on a hidden page said why.** The timeout message
+  suggested reloading the tab or handling a dialog; on a page in a minimized,
+  covered or background window the cause is Chrome slowing its timers, which
+  stalls waits and async scripts in `execute_js`. After a timeout the server
+  asks the page's visibility (at most 2 s) and, when it is hidden, says so
+  with the remedy. A page that does not answer keeps the previous message.
+- **`upload_file` with a path that does not exist** answered with Node's
+  «ENOENT: no such file or directory, realpath …». It now says «No file at
+  …», and that a relative path resolves from the server's working directory,
+  which it names.
+
 ## 1.35.1 — 2026-12-12
 
 Clearer boundaries between neighbouring tools, for the model and for Glama's
