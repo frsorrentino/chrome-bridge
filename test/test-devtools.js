@@ -426,6 +426,29 @@ async function testViewportResize(tabId) {
   }
 }
 
+// Issue #9: bounds per più di metà fuori dallo schermo erano rifiutate da
+// Chrome e l'errore arrivava al chiamante; ora la finestra torna dentro.
+async function testViewportResizeOffScreen(tabId) {
+  const name = 'viewport_resize off screen';
+  const before = (await wsManager.sendCommand(MessageType.VIEWPORT_RESIZE, { read_only: true, tab_id: tabId })).window;
+  try {
+    const data = await wsManager.sendCommand(MessageType.VIEWPORT_RESIZE, { left: 100000, top: 100000, width: 600, height: 400, tab_id: tabId });
+    if (!data.adjusted) throw new Error(`Missing adjusted: ${JSON.stringify(data)}`);
+    const { screen: area, applied } = data.adjusted;
+    if (applied.left + applied.width > area.left + area.width || applied.top + applied.height > area.top + area.height) {
+      throw new Error(`Applied bounds outside the screen: ${JSON.stringify(data.adjusted)}`);
+    }
+    if (data.window.left >= 100000) throw new Error(`Window did not move: ${JSON.stringify(data.window)}`);
+    ok(name);
+  } catch (e) {
+    fail(name, e.message);
+  } finally {
+    // I test dopo misurano layout e cliccano: la finestra torna com'era.
+    const { left, top, width, height } = before;
+    await wsManager.sendCommand(MessageType.VIEWPORT_RESIZE, { left, top, width, height, tab_id: tabId }).catch(() => {});
+  }
+}
+
 async function testFullPageScreenshot(tabId) {
   const name = 'full_page_screenshot';
   try {
@@ -1604,6 +1627,7 @@ async function main() {
       await testSetStorage(testTabId);
       await testFillForm(testTabId);
       await testViewportResize(testTabId);
+      await testViewportResizeOffScreen(testTabId);
       await testFullPageScreenshot(testTabId);
       await testHighlightElements(testTabId);
       await testAccessibilityAudit(testTabId);

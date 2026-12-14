@@ -14,6 +14,7 @@ import './telemetry.js';
 import { buildMarkdown } from './lib/page-markdown.js';
 import { pageFingerprint } from './lib/page-fingerprint.js';
 import { computeTiles } from './lib/tile-layout.js';
+import { fitBounds } from './lib/window-fit.js';
 import { findTextInPage } from './lib/find-text.js';
 import { elementOutcome, notFoundError, watchNavErrors, navErrorMessage } from './lib/command-outcome.js';
 import { withDebugger, keyEvents, mouseClickEvents } from './lib/trusted-input.js';
@@ -2362,6 +2363,21 @@ async function cmdFillForm({ fields, submit_selector, tab_id, frame_id }) {
 
 // --- viewport_resize ---
 
+// Area utile del monitor della scheda, dal DOM (vedi tile_windows: niente
+// permesso system.display). null sulle pagine dove gli script non entrano.
+async function screenAreaOf(tabId) {
+  try {
+    const [res] = await chrome.scripting.executeScript({
+      target: { tabId },
+      func: () => ({ left: screen.availLeft ?? 0, top: screen.availTop ?? 0, width: screen.availWidth, height: screen.availHeight }),
+      world: 'MAIN',
+    });
+    return res?.result?.width ? res.result : null;
+  } catch {
+    return null;
+  }
+}
+
 async function cmdViewportResize({ preset, width, height, left, top, state, read_only = false, tab_id }) {
   const tabId = await resolveTabId(tab_id);
   const tab = await chrome.tabs.get(tabId);
@@ -2376,6 +2392,7 @@ async function cmdViewportResize({ preset, width, height, left, top, state, read
   }
 
   const updateOpts = {};
+  let adjusted = null;
   if (targetW) updateOpts.width = targetW;
   if (targetH) updateOpts.height = targetH;
   if (typeof left === 'number') updateOpts.left = left;
@@ -2392,7 +2409,21 @@ async function cmdViewportResize({ preset, width, height, left, top, state, read
       }
       throw new Error('Provide preset, width, height, left, top or state');
     }
-    await chrome.windows.update(tab.windowId, updateOpts);
+    try {
+      await chrome.windows.update(tab.windowId, updateOpts);
+    } catch (e) {
+      // Chrome rifiuta bounds per più di metà fuori dallo schermo (issue #9).
+      // Solo allora si riporta la finestra dentro il monitor su cui sta: prima
+      // non si tocca niente, perché bounds su un altro monitor sono validi.
+      if (!/at least 50% within visible screen space/i.test(e?.message ?? '')) throw e;
+      const area = await screenAreaOf(tabId);
+      if (!area) throw new Error(`${e.message} The screen size could not be read from this tab (browser page): pass smaller width/height, or left/top inside the screen.`);
+      const cur = await chrome.windows.get(tab.windowId);
+      const wanted = { left: cur.left, top: cur.top, width: cur.width, height: cur.height, ...updateOpts };
+      const fit = fitBounds(wanted, area);
+      await chrome.windows.update(tab.windowId, fit.bounds);
+      adjusted = { reason: 'Chrome refuses a window more than half off screen: moved inside the screen', requested: wanted, applied: fit.bounds, screen: area };
+    }
     // La finestra si ridisegna in modo asincrono: senza la pausa si leggono le
     // dimensioni vecchie e si riporta un risultato falso.
     await new Promise((r) => setTimeout(r, 200));
@@ -2431,6 +2462,7 @@ async function cmdViewportResize({ preset, width, height, left, top, state, read
   const win = winNow;
   return {
     requested: { width: targetW, height: targetH, preset: preset || null, left, top, state },
+    ...(adjusted ? { adjusted } : {}),
     actual,
     zoom,
     viewport_error,

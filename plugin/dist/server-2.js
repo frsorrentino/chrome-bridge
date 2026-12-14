@@ -623,7 +623,12 @@ function registerTools(server, wsManager, caps = 'all', options = {}) {
   const READ_ROOT = options.readRoot ? resolve(String(options.readRoot)) : null;
   // realpath: un symlink innocuo verso ~/.ssh non deve passare.
   const guardRead = async (p) => {
-    const abs = await realpath(resolve(String(p)));
+    // L'ENOENT di realpath non diceva da dove si risolve un percorso relativo
+    // (issue #9): il server gira nella cartella di chi l'ha lanciato.
+    const abs = await realpath(resolve(String(p))).catch((e) => {
+      if (e?.code !== 'ENOENT') throw e;
+      throw new Error(`No file at ${resolve(String(p))}: check the path. A relative path resolves from the server's working directory, ${process.cwd()}; an absolute path avoids the ambiguity.`);
+    });
     const inside = (root) => abs === root || abs.startsWith(root + sep);
     if (READ_ROOT) {
       if (inside(READ_ROOT)) return abs;
@@ -752,6 +757,25 @@ function registerTools(server, wsManager, caps = 'all', options = {}) {
       + 'without tab_id the tool acts on the tab last navigated in this session, else the active tab.';
   }
 
+  // Un comando scaduto su una pagina nascosta consigliava reload e
+  // handle_dialogs, ma la causa erano i timer che Chrome rallenta nelle pagine
+  // non visibili (issue #8: execute_js a 65 s, sette volte, dallo stesso utente
+  // che vedeva gli screenshot rifiutati per pagina nascosta). Si chiede la
+  // visibilità con un tetto di 2 s: una pagina bloccata non risponde nemmeno a
+  // questo, e allora resta il messaggio di prima.
+  async function timeoutMessage(raw, tab_id) {
+    let info = null;
+    try {
+      info = await Promise.race([
+        wsManager.sendCommand(MessageType.GET_PAGE_INFO, tab_id != null ? { tab_id } : {}),
+        new Promise((r) => setTimeout(r, 2000).unref?.()),
+      ]);
+    } catch { /* resta il messaggio di prima */ }
+    if (info?.visibility !== 'hidden') return raw;
+    return `${raw.split(' — ')[0]} — the page is hidden (window minimized, covered or in the background): Chrome slows its timers `
+      + 'and stops rendering, so waits and async scripts stall. Bring the window on screen, or create_tab new_window with bounds, then retry.';
+  }
+
   const send = async (type, params = {}) => {
     if (recording && !recordSuppressed && !RECORD_EXCLUDE.has(type)) {
       const { tab_id: _tab, ...rest } = params;
@@ -770,6 +794,7 @@ function registerTools(server, wsManager, caps = 'all', options = {}) {
       const gone = /No tab with id|No active tab|No tab found/i.test(err?.message ?? '');
       if (!gone) {
         if (BLOCKED_PAGE.test(err?.message ?? '')) err.message = await blockedPageMessage(err.message, params.tab_id);
+        else if (/^Command \S+ timed out after/.test(err?.message ?? '')) err.message = await timeoutMessage(err.message, params.tab_id);
         throw err;
       }
       // tab_id esplicito di una scheda chiusa: il messaggio nudo faceva
@@ -1918,7 +1943,7 @@ function registerTools(server, wsManager, caps = 'all', options = {}) {
     'viewport_resize',
     'Resize the Chrome **window** to a preset (mobile 375x812, tablet 768x1024, desktop 1440x900) or explicit dimensions; '
       + 'the viewport is smaller by the browser chrome, action=get reports the real one. width/height override half a preset. '
-      + 'A maximized window on ChromeOS ignores the request.',
+      + 'A maximized window on ChromeOS ignores the request. Bounds Chrome refuses as more than half off screen are moved inside the screen, and adjusted says so.',
     {
       action: _enum(['set', 'get']).optional().default('set').describe('get reports the current viewport without resizing anything'),
       preset: _enum(['mobile', 'tablet', 'desktop']).optional().describe('375x812, 768x1024, 1440x900'),
