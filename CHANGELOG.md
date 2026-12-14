@@ -28,16 +28,19 @@ finestra app con le sole sessioni, poi `tab_action close` sulla home (sola nel
 suo popup) la chiude subito. La finestra resta di tipo `app` e accetta schede
 nuove con `tab_action duplicate`. Il difetto (timeout muto) resta da chiudere.
 
-## 1.36.1 — 2026-12-14
+## 1.36.2 — 2026-12-14
 
 Fixes from two field reports (GitHub issues #8 and #9). The extension
-changes: manifest 1.36.1, new Chrome Web Store package. Task
+changes: manifest 1.36.2, new Chrome Web Store package. Task
 chrome-bridge-issue-8-9-14-12.
 
-1.36.0 was tagged but never published: on Node 20, the CI version, the new
-unit test of a page that never answers ended with an unref'd timer and an
-empty event loop, and node cancelled it and the five after it. The timer is
-now cleared instead; the suite passes on Node 20 and 26.
+1.36.0 and 1.36.1 were tagged but never published. In 1.36.0, on Node 20
+(the CI version), the new unit test of a page that never answers ended with
+an unref'd timer and an empty event loop, and node cancelled it and the five
+after it; the timer is now cleared instead. In 1.36.1 an older test still
+expected «ENOENT» for a credential path missing on the CI runner, where the
+message is now «No file at». The suite passes on Node 20 with an empty home
+folder and on Node 26.
 
 ### Fixed
 
