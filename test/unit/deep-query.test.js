@@ -120,8 +120,8 @@ test('deepQueryAll: luce e shadow root di ogni livello, senza doppioni', () =>
   eachImpl(`<main><span id="l">1</span>${host(`<span id="s1">2</span>${host('<span id="s2">3</span>')}`)}<div><span id="l2">4</span></div></main>`, (impl) => {
     if (!impl.deepQueryAll) return;
     assert.deepEqual(all(impl, 'main >>> span').sort(), ['l', 'l2', 's1', 's2'], impl.where);
-    // main dentro main: lo scope interno non raddoppia i risultati
-    assert.deepEqual(all(impl, 'main, div >>> span').sort(), ['l', 'l2', 's1', 's2'], impl.where);
+    // scope annidati (ogni elemento è scope): i risultati non raddoppiano
+    assert.deepEqual(all(impl, '* >>> span').sort(), ['l', 'l2', 's1', 's2'], impl.where);
   }));
 
 test('fuori da A non si cerca: né nel light DOM né negli shadow root di un ramo accanto', () =>
@@ -148,6 +148,30 @@ test('senza ">>>" niente cambia: solo il light DOM del documento', () =>
   eachImpl(`<main><span id="l">1</span>${host('<span id="s">2</span>')}</main>`, (impl) => {
     if (impl.deepQuery) assert.equal(one(impl, 'main span'), 'l', impl.where);
     if (impl.deepQueryAll) assert.deepEqual(all(impl, 'span'), ['l'], impl.where);
+  }));
+
+// Nota observe chrome-bridg-365b43c3 (16/12/2026): «* >>> label.mdc-label[for*="L4"], * >>> input[value="…"]».
+// La virgola si leggeva dentro le parti di ">>>": la prima alternativa
+// diventava uno scope e non poteva più essere il risultato. In CSS la virgola
+// lega meno di tutto: ogni alternativa si risolve da sola.
+test('nota chrome-bridg-365b43c3: lista con virgola, ">>>" in ogni alternativa', () =>
+  eachImpl(`<form>${host('<label id="lab" class="mdc-label" for="opt-L4">Quarto</label>')}</form>`, (impl) => {
+    const sel = '* >>> label.mdc-label[for*="L4"], * >>> input[value="Quarto"]';
+    if (impl.deepQuery) assert.equal(one(impl, sel), 'lab', impl.where);
+    if (impl.deepQueryAll) assert.deepEqual(all(impl, sel), ['lab'], impl.where);
+  }));
+
+test('lista con virgola: vince la prima alternativa scritta che trova qualcosa; deepQueryAll le unisce senza doppioni', () =>
+  eachImpl(`<main><span id="l">1</span>${host('<b id="s">2</b>')}</main>`, (impl) => {
+    if (impl.deepQuery) assert.equal(one(impl, '#manca >>> b, main >>> b'), 's', impl.where);
+    if (impl.deepQuery) assert.equal(one(impl, 'main >>> b, main span'), 's', impl.where);
+    if (impl.deepQueryAll) assert.deepEqual(all(impl, 'main >>> b, main span, main >>> b'), ['s', 'l'], impl.where);
+  }));
+
+test('la virgola tra virgolette o tra parentesi non separa alternative', () =>
+  eachImpl(`<main>${host('<span id="s" title="a,b">x</span>')}</main>`, (impl) => {
+    if (impl.deepQuery) assert.equal(one(impl, 'main >>> span[title="a,b"]'), 's', impl.where);
+    if (impl.deepQueryAll) assert.deepEqual(all(impl, 'main >>> span:not(.x, .y)'), ['s'], impl.where);
   }));
 
 test('un selettore non valido lancia ancora: notFoundError lo trasforma in «Invalid selector»', () =>

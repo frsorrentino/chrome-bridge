@@ -18,6 +18,7 @@ import { fitBounds } from './lib/window-fit.js';
 import { findTextInPage } from './lib/find-text.js';
 import { elementOutcome, notFoundError, watchNavErrors, navErrorMessage } from './lib/command-outcome.js';
 import { withDebugger, keyEvents, mouseClickEvents } from './lib/trusted-input.js';
+import { tabEdit } from './lib/tab-edit.js';
 import { waitForComplete, resolveTabId, scriptTarget } from './sw/tab-target.js';
 import { HIDDEN_HINT, pageHidden, captureVisibleOf, withDeadline, withTabVisible, dataUrlToBitmap, blobToBase64, canvasToBase64, MAX_IMAGE_SIDE, canvasToBase64Capped, bitmapToBase64Capped } from './sw/screen-capture.js';
 import { cmdKeyboardWalk, cmdListAssets, cmdResourceTiming, cmdAccessibilityAudit, cmdCollectLinks, cmdSeoAudit, cmdUnusedCss } from './sw/audits.js';
@@ -699,7 +700,7 @@ async function cmdNavigate({ url, tab_id }) {
     // sovrascrivere la scheda/sessione corrente dell'utente. Con tab_id: naviga
     // quella scheda specifica.
     if (!tab_id) {
-      const newTab = await chrome.tabs.create({ url, active: true });
+      const newTab = await tabEdit(() => chrome.tabs.create({ url, active: true }));
       // Se la pagina è già 'complete' (es. cache) non aspettare il listener
       if (newTab.status !== 'complete') {
         await waitForComplete(newTab.id);
@@ -717,7 +718,7 @@ async function cmdNavigate({ url, tab_id }) {
     // Registra il listener PRIMA di tabs.update: una navigazione veloce (cache)
     // può emettere 'complete' prima che il listener esista
     const done = waitForComplete(tabId);
-    await chrome.tabs.update(tabId, { url });
+    await tabEdit(() => chrome.tabs.update(tabId, { url }));
     await done;
 
     const failed = navErrors.errorFor(tabId);
@@ -788,6 +789,28 @@ async function trustedTarget(tabId, frame_id, selector, what) {
           if (!firstOnly) return [...document.querySelectorAll(sel)];
           const el = document.querySelector(sel);
           return el ? [el] : [];
+        }
+        const alternatives = [];
+        let depth = 0, quote = '', from = 0;
+        for (let i = 0; i < sel.length; i++) {
+          const c = sel[i];
+          if (c === '\\') { i++; continue; }
+          if (quote) { if (c === quote) quote = ''; continue; }
+          if (c === '"' || c === "'") quote = c;
+          else if (c === '(' || c === '[') depth++;
+          else if (c === ')' || c === ']') depth--;
+          else if (c === ',' && depth === 0) { alternatives.push(sel.slice(from, i)); from = i + 1; }
+        }
+        if (alternatives.length) {
+          alternatives.push(sel.slice(from));
+          const union = new Set();
+          for (const alt of alternatives) {
+            for (const el of deepQueryAll(alt.trim(), firstOnly)) {
+              if (firstOnly) return [el];
+              union.add(el);
+            }
+          }
+          return [...union];
         }
         const parts = sel.split('>>>').map((s) => s.trim());
         let scopes = [...document.querySelectorAll(parts[0])];
@@ -902,6 +925,28 @@ async function cmdClick({ selector, tab_id, frame_id, force = false, button = 'l
           const el = document.querySelector(sel);
           return el ? [el] : [];
         }
+        const alternatives = [];
+        let depth = 0, quote = '', from = 0;
+        for (let i = 0; i < sel.length; i++) {
+          const c = sel[i];
+          if (c === '\\') { i++; continue; }
+          if (quote) { if (c === quote) quote = ''; continue; }
+          if (c === '"' || c === "'") quote = c;
+          else if (c === '(' || c === '[') depth++;
+          else if (c === ')' || c === ']') depth--;
+          else if (c === ',' && depth === 0) { alternatives.push(sel.slice(from, i)); from = i + 1; }
+        }
+        if (alternatives.length) {
+          alternatives.push(sel.slice(from));
+          const union = new Set();
+          for (const alt of alternatives) {
+            for (const el of deepQueryAll(alt.trim(), firstOnly)) {
+              if (firstOnly) return [el];
+              union.add(el);
+            }
+          }
+          return [...union];
+        }
         const parts = sel.split('>>>').map((s) => s.trim());
         let scopes = [...document.querySelectorAll(parts[0])];
         for (let i = 1; i < parts.length && scopes.length; i++) {
@@ -1011,6 +1056,28 @@ async function cmdTypeText({ selector, text, mode = 'set', tab_id, frame_id }) {
           if (!firstOnly) return [...document.querySelectorAll(sel)];
           const el = document.querySelector(sel);
           return el ? [el] : [];
+        }
+        const alternatives = [];
+        let depth = 0, quote = '', from = 0;
+        for (let i = 0; i < sel.length; i++) {
+          const c = sel[i];
+          if (c === '\\') { i++; continue; }
+          if (quote) { if (c === quote) quote = ''; continue; }
+          if (c === '"' || c === "'") quote = c;
+          else if (c === '(' || c === '[') depth++;
+          else if (c === ')' || c === ']') depth--;
+          else if (c === ',' && depth === 0) { alternatives.push(sel.slice(from, i)); from = i + 1; }
+        }
+        if (alternatives.length) {
+          alternatives.push(sel.slice(from));
+          const union = new Set();
+          for (const alt of alternatives) {
+            for (const el of deepQueryAll(alt.trim(), firstOnly)) {
+              if (firstOnly) return [el];
+              union.add(el);
+            }
+          }
+          return [...union];
         }
         const parts = sel.split('>>>').map((s) => s.trim());
         let scopes = [...document.querySelectorAll(parts[0])];
@@ -1193,7 +1260,7 @@ async function cmdCreateTab({ url, active = true, new_window = false, left, top,
     for (const [k, v] of [['left', left], ['top', top], ['width', width], ['height', height]]) {
       if (typeof v === 'number') winOpts[k] = v;
     }
-    const win = await chrome.windows.create(winOpts);
+    const win = await tabEdit(() => chrome.windows.create(winOpts));
     const tab = (win.tabs || [])[0];
     if (url && tab) {
       await waitForComplete(tab.id);
@@ -1206,7 +1273,21 @@ async function cmdCreateTab({ url, active = true, new_window = false, left, top,
   }
   const opts = { active };
   if (url) opts.url = url;
-  const tab = await chrome.tabs.create(opts);
+  let tab;
+  try {
+    tab = await tabEdit(() => chrome.tabs.create(opts));
+  } catch (err) {
+    // Chrome aperto senza finestre normali (tutte chiuse, o solo popup e app):
+    // tabs.create non sa dove mettere la scheda e risponde «No current window»
+    // (nota observe chrome-bridg-5a3774a1). Una finestra nuova è l'unico posto.
+    if (!/No current window/.test(err?.message ?? '')) throw err;
+    const win = await tabEdit(() => chrome.windows.create({ ...(url ? { url } : {}), focused: active !== false }));
+    const first = (win.tabs || [])[0];
+    if (url && first) await waitForComplete(first.id);
+    const t = first ? await chrome.tabs.get(first.id) : {};
+    return { id: t.id, url: t.url || url || 'chrome://newtab', title: t.title || '', window_id: win.id,
+      note: 'Chrome had no browser window open: the tab opened in a new window.' };
+  }
   // Attendi caricamento se c'è un URL
   if (url) {
     await waitForComplete(tab.id);
@@ -1353,7 +1434,7 @@ async function cmdMoveTab({ tab_id, window_id, new_window = false, window_type, 
     for (const [k, v] of [['left', left], ['top', top], ['width', width], ['height', height]]) {
       if (typeof v === 'number') winOpts[k] = v;
     }
-    const win = await chrome.windows.create(winOpts);
+    const win = await tabEdit(() => chrome.windows.create(winOpts));
     // La finestra nuova può nascere dietro un'altra (lo decide il window
     // manager): allora la pagina resta hidden e non disegna. Lo si dice qui,
     // non dopo tre attese scadute.
@@ -1375,7 +1456,7 @@ async function cmdMoveTab({ tab_id, window_id, new_window = false, window_type, 
       ...await windowBoundsReport(win.id, { left, top, width, height }),
     };
   }
-  const moved = await chrome.tabs.move(tab_id, { windowId: window_id, index });
+  const moved = await tabEdit(() => chrome.tabs.move(tab_id, { windowId: window_id, index }));
   const tab = Array.isArray(moved) ? moved[0] : moved;
 
   return {
@@ -1416,7 +1497,7 @@ async function cmdTabAction({ action, tab_id, bypass_cache = false }) {
     // con un errore; la chiusura resta in corso e Chrome la completa quando
     // la pagina cede (get_tabs la riporta come closed_by_bridge).
     bridgeClosing.add(tabId);
-    const removing = chrome.tabs.remove(tabId).then(() => true, (e) => { bridgeClosing.delete(tabId); throw e; });
+    const removing = tabEdit(() => chrome.tabs.remove(tabId)).then(() => true, (e) => { bridgeClosing.delete(tabId); throw e; });
     const done = await Promise.race([removing, new Promise((r) => setTimeout(() => r(false), CLOSE_WAIT_MS))]);
     if (done) return { action, closed: tabId };
     removing.catch(() => {});
@@ -1426,20 +1507,20 @@ async function cmdTabAction({ action, tab_id, bypass_cache = false }) {
     // La scheda resta nella barra e si ricarica al focus: il processo muore, la
     // RAM torna. La tmux session dietro un terminale non c'entra: vive nel
     // container, non nel renderer.
-    const t = await chrome.tabs.discard(tabId);
+    const t = await tabEdit(() => chrome.tabs.discard(tabId));
     return { action, tabId: t?.id ?? tabId, discarded: true };
   }
   if (action === 'mute' || action === 'unmute') {
-    await chrome.tabs.update(tabId, { muted: action === 'mute' });
+    await tabEdit(() => chrome.tabs.update(tabId, { muted: action === 'mute' }));
     return { action, tabId, muted: action === 'mute' };
   }
   if (action === 'duplicate') {
-    const d = await chrome.tabs.duplicate(tabId);
+    const d = await tabEdit(() => chrome.tabs.duplicate(tabId));
     return { action, source: tabId, duplicated: d.id, window_id: d.windowId };
   }
   if (action === 'activate') {
     const tab = await chrome.tabs.get(tabId);
-    await chrome.tabs.update(tabId, { active: true });
+    await tabEdit(() => chrome.tabs.update(tabId, { active: true }));
     await chrome.windows.update(tab.windowId, { focused: true });
     return { action, activated: tabId };
   }
@@ -1464,7 +1545,7 @@ async function cmdTabAction({ action, tab_id, bypass_cache = false }) {
 
   const done = waitForComplete(tabId);
   if (action === 'reload') {
-    await chrome.tabs.reload(tabId, { bypassCache: bypass_cache });
+    await tabEdit(() => chrome.tabs.reload(tabId, { bypassCache: bypass_cache }));
   } else if (action === 'back') {
     try { await chrome.tabs.goBack(tabId); }
     catch { await historyFallback('back'); }
@@ -1666,6 +1747,28 @@ async function cmdQueryDom({ selector, properties, limit = 50, tab_id, frame_id 
           const el = document.querySelector(sel);
           return el ? [el] : [];
         }
+        const alternatives = [];
+        let depth = 0, quote = '', from = 0;
+        for (let i = 0; i < sel.length; i++) {
+          const c = sel[i];
+          if (c === '\\') { i++; continue; }
+          if (quote) { if (c === quote) quote = ''; continue; }
+          if (c === '"' || c === "'") quote = c;
+          else if (c === '(' || c === '[') depth++;
+          else if (c === ')' || c === ']') depth--;
+          else if (c === ',' && depth === 0) { alternatives.push(sel.slice(from, i)); from = i + 1; }
+        }
+        if (alternatives.length) {
+          alternatives.push(sel.slice(from));
+          const union = new Set();
+          for (const alt of alternatives) {
+            for (const el of deepQueryAll(alt.trim(), firstOnly)) {
+              if (firstOnly) return [el];
+              union.add(el);
+            }
+          }
+          return [...union];
+        }
         const parts = sel.split('>>>').map((s) => s.trim());
         let scopes = [...document.querySelectorAll(parts[0])];
         for (let i = 1; i < parts.length && scopes.length; i++) {
@@ -1754,6 +1857,28 @@ async function cmdGetCssStyles({ selector, properties, include_inherited = false
           const el = document.querySelector(sel);
           return el ? [el] : [];
         }
+        const alternatives = [];
+        let depth = 0, quote = '', from = 0;
+        for (let i = 0; i < sel.length; i++) {
+          const c = sel[i];
+          if (c === '\\') { i++; continue; }
+          if (quote) { if (c === quote) quote = ''; continue; }
+          if (c === '"' || c === "'") quote = c;
+          else if (c === '(' || c === '[') depth++;
+          else if (c === ')' || c === ']') depth--;
+          else if (c === ',' && depth === 0) { alternatives.push(sel.slice(from, i)); from = i + 1; }
+        }
+        if (alternatives.length) {
+          alternatives.push(sel.slice(from));
+          const union = new Set();
+          for (const alt of alternatives) {
+            for (const el of deepQueryAll(alt.trim(), firstOnly)) {
+              if (firstOnly) return [el];
+              union.add(el);
+            }
+          }
+          return [...union];
+        }
         const parts = sel.split('>>>').map((s) => s.trim());
         let scopes = [...document.querySelectorAll(parts[0])];
         for (let i = 1; i < parts.length && scopes.length; i++) {
@@ -1809,6 +1934,28 @@ async function cmdModifyDom({ selector, action, name, value, className, tab_id, 
           if (!firstOnly) return [...document.querySelectorAll(sel)];
           const el = document.querySelector(sel);
           return el ? [el] : [];
+        }
+        const alternatives = [];
+        let depth = 0, quote = '', from = 0;
+        for (let i = 0; i < sel.length; i++) {
+          const c = sel[i];
+          if (c === '\\') { i++; continue; }
+          if (quote) { if (c === quote) quote = ''; continue; }
+          if (c === '"' || c === "'") quote = c;
+          else if (c === '(' || c === '[') depth++;
+          else if (c === ')' || c === ']') depth--;
+          else if (c === ',' && depth === 0) { alternatives.push(sel.slice(from, i)); from = i + 1; }
+        }
+        if (alternatives.length) {
+          alternatives.push(sel.slice(from));
+          const union = new Set();
+          for (const alt of alternatives) {
+            for (const el of deepQueryAll(alt.trim(), firstOnly)) {
+              if (firstOnly) return [el];
+              union.add(el);
+            }
+          }
+          return [...union];
         }
         const parts = sel.split('>>>').map((s) => s.trim());
         let scopes = [...document.querySelectorAll(parts[0])];
@@ -2020,6 +2167,28 @@ async function cmdWaitForElement({ selector, timeout = 10000, interval = 200, vi
           const el = document.querySelector(sel);
           return el ? [el] : [];
         }
+        const alternatives = [];
+        let depth = 0, quote = '', from = 0;
+        for (let i = 0; i < sel.length; i++) {
+          const c = sel[i];
+          if (c === '\\') { i++; continue; }
+          if (quote) { if (c === quote) quote = ''; continue; }
+          if (c === '"' || c === "'") quote = c;
+          else if (c === '(' || c === '[') depth++;
+          else if (c === ')' || c === ']') depth--;
+          else if (c === ',' && depth === 0) { alternatives.push(sel.slice(from, i)); from = i + 1; }
+        }
+        if (alternatives.length) {
+          alternatives.push(sel.slice(from));
+          const union = new Set();
+          for (const alt of alternatives) {
+            for (const el of deepQueryAll(alt.trim(), firstOnly)) {
+              if (firstOnly) return [el];
+              union.add(el);
+            }
+          }
+          return [...union];
+        }
         const parts = sel.split('>>>').map((s) => s.trim());
         let scopes = [...document.querySelectorAll(parts[0])];
         for (let i = 1; i < parts.length && scopes.length; i++) {
@@ -2105,6 +2274,28 @@ async function cmdScrollTo({ selector, x, y, behavior = 'auto', offset_y = 0, ta
           if (!firstOnly) return [...document.querySelectorAll(sel)];
           const el = document.querySelector(sel);
           return el ? [el] : [];
+        }
+        const alternatives = [];
+        let depth = 0, quote = '', from = 0;
+        for (let i = 0; i < sel.length; i++) {
+          const c = sel[i];
+          if (c === '\\') { i++; continue; }
+          if (quote) { if (c === quote) quote = ''; continue; }
+          if (c === '"' || c === "'") quote = c;
+          else if (c === '(' || c === '[') depth++;
+          else if (c === ')' || c === ']') depth--;
+          else if (c === ',' && depth === 0) { alternatives.push(sel.slice(from, i)); from = i + 1; }
+        }
+        if (alternatives.length) {
+          alternatives.push(sel.slice(from));
+          const union = new Set();
+          for (const alt of alternatives) {
+            for (const el of deepQueryAll(alt.trim(), firstOnly)) {
+              if (firstOnly) return [el];
+              union.add(el);
+            }
+          }
+          return [...union];
         }
         const parts = sel.split('>>>').map((s) => s.trim());
         let scopes = [...document.querySelectorAll(parts[0])];
@@ -2242,6 +2433,28 @@ async function cmdFillForm({ fields, submit_selector, tab_id, frame_id }) {
           if (!firstOnly) return [...document.querySelectorAll(sel)];
           const el = document.querySelector(sel);
           return el ? [el] : [];
+        }
+        const alternatives = [];
+        let depth = 0, quote = '', from = 0;
+        for (let i = 0; i < sel.length; i++) {
+          const c = sel[i];
+          if (c === '\\') { i++; continue; }
+          if (quote) { if (c === quote) quote = ''; continue; }
+          if (c === '"' || c === "'") quote = c;
+          else if (c === '(' || c === '[') depth++;
+          else if (c === ')' || c === ']') depth--;
+          else if (c === ',' && depth === 0) { alternatives.push(sel.slice(from, i)); from = i + 1; }
+        }
+        if (alternatives.length) {
+          alternatives.push(sel.slice(from));
+          const union = new Set();
+          for (const alt of alternatives) {
+            for (const el of deepQueryAll(alt.trim(), firstOnly)) {
+              if (firstOnly) return [el];
+              union.add(el);
+            }
+          }
+          return [...union];
         }
         const parts = sel.split('>>>').map((s) => s.trim());
         let scopes = [...document.querySelectorAll(parts[0])];
@@ -2585,6 +2798,28 @@ async function cmdReadForm({ selector, tab_id }) {
           const el = document.querySelector(sel);
           return el ? [el] : [];
         }
+        const alternatives = [];
+        let depth = 0, quote = '', from = 0;
+        for (let i = 0; i < sel.length; i++) {
+          const c = sel[i];
+          if (c === '\\') { i++; continue; }
+          if (quote) { if (c === quote) quote = ''; continue; }
+          if (c === '"' || c === "'") quote = c;
+          else if (c === '(' || c === '[') depth++;
+          else if (c === ')' || c === ']') depth--;
+          else if (c === ',' && depth === 0) { alternatives.push(sel.slice(from, i)); from = i + 1; }
+        }
+        if (alternatives.length) {
+          alternatives.push(sel.slice(from));
+          const union = new Set();
+          for (const alt of alternatives) {
+            for (const el of deepQueryAll(alt.trim(), firstOnly)) {
+              if (firstOnly) return [el];
+              union.add(el);
+            }
+          }
+          return [...union];
+        }
         const parts = sel.split('>>>').map((s) => s.trim());
         let scopes = [...document.querySelectorAll(parts[0])];
         for (let i = 1; i < parts.length && scopes.length; i++) {
@@ -2686,6 +2921,28 @@ async function evalWatch(w) {
           if (!firstOnly) return [...document.querySelectorAll(sel)];
           const el = document.querySelector(sel);
           return el ? [el] : [];
+        }
+        const alternatives = [];
+        let depth = 0, quote = '', from = 0;
+        for (let i = 0; i < sel.length; i++) {
+          const c = sel[i];
+          if (c === '\\') { i++; continue; }
+          if (quote) { if (c === quote) quote = ''; continue; }
+          if (c === '"' || c === "'") quote = c;
+          else if (c === '(' || c === '[') depth++;
+          else if (c === ')' || c === ']') depth--;
+          else if (c === ',' && depth === 0) { alternatives.push(sel.slice(from, i)); from = i + 1; }
+        }
+        if (alternatives.length) {
+          alternatives.push(sel.slice(from));
+          const union = new Set();
+          for (const alt of alternatives) {
+            for (const el of deepQueryAll(alt.trim(), firstOnly)) {
+              if (firstOnly) return [el];
+              union.add(el);
+            }
+          }
+          return [...union];
         }
         const parts = sel.split('>>>').map((s) => s.trim());
         let scopes = [...document.querySelectorAll(parts[0])];
@@ -2823,6 +3080,28 @@ async function cmdElementScreenshot({ selector, region, scale = 1, tab_id }) {
               const el = document.querySelector(sel);
               return el ? [el] : [];
             }
+            const alternatives = [];
+            let depth = 0, quote = '', from = 0;
+            for (let i = 0; i < sel.length; i++) {
+              const c = sel[i];
+              if (c === '\\') { i++; continue; }
+              if (quote) { if (c === quote) quote = ''; continue; }
+              if (c === '"' || c === "'") quote = c;
+              else if (c === '(' || c === '[') depth++;
+              else if (c === ')' || c === ']') depth--;
+              else if (c === ',' && depth === 0) { alternatives.push(sel.slice(from, i)); from = i + 1; }
+            }
+            if (alternatives.length) {
+              alternatives.push(sel.slice(from));
+              const union = new Set();
+              for (const alt of alternatives) {
+                for (const el of deepQueryAll(alt.trim(), firstOnly)) {
+                  if (firstOnly) return [el];
+                  union.add(el);
+                }
+              }
+              return [...union];
+            }
             const parts = sel.split('>>>').map((s) => s.trim());
             let scopes = [...document.querySelectorAll(parts[0])];
             for (let i = 1; i < parts.length && scopes.length; i++) {
@@ -2956,6 +3235,28 @@ async function cmdMeasureSpacing({ selector1, selector2, tab_id }) {
           const el = document.querySelector(sel);
           return el ? [el] : [];
         }
+        const alternatives = [];
+        let depth = 0, quote = '', from = 0;
+        for (let i = 0; i < sel.length; i++) {
+          const c = sel[i];
+          if (c === '\\') { i++; continue; }
+          if (quote) { if (c === quote) quote = ''; continue; }
+          if (c === '"' || c === "'") quote = c;
+          else if (c === '(' || c === '[') depth++;
+          else if (c === ')' || c === ']') depth--;
+          else if (c === ',' && depth === 0) { alternatives.push(sel.slice(from, i)); from = i + 1; }
+        }
+        if (alternatives.length) {
+          alternatives.push(sel.slice(from));
+          const union = new Set();
+          for (const alt of alternatives) {
+            for (const el of deepQueryAll(alt.trim(), firstOnly)) {
+              if (firstOnly) return [el];
+              union.add(el);
+            }
+          }
+          return [...union];
+        }
         const parts = sel.split('>>>').map((s) => s.trim());
         let scopes = [...document.querySelectorAll(parts[0])];
         for (let i = 1; i < parts.length && scopes.length; i++) {
@@ -3068,6 +3369,28 @@ async function cmdWatchDom({ selector = 'body', attributes = true, childList = t
           const el = document.querySelector(sel);
           return el ? [el] : [];
         }
+        const alternatives = [];
+        let depth = 0, quote = '', from = 0;
+        for (let i = 0; i < sel.length; i++) {
+          const c = sel[i];
+          if (c === '\\') { i++; continue; }
+          if (quote) { if (c === quote) quote = ''; continue; }
+          if (c === '"' || c === "'") quote = c;
+          else if (c === '(' || c === '[') depth++;
+          else if (c === ')' || c === ']') depth--;
+          else if (c === ',' && depth === 0) { alternatives.push(sel.slice(from, i)); from = i + 1; }
+        }
+        if (alternatives.length) {
+          alternatives.push(sel.slice(from));
+          const union = new Set();
+          for (const alt of alternatives) {
+            for (const el of deepQueryAll(alt.trim(), firstOnly)) {
+              if (firstOnly) return [el];
+              union.add(el);
+            }
+          }
+          return [...union];
+        }
         const parts = sel.split('>>>').map((s) => s.trim());
         let scopes = [...document.querySelectorAll(parts[0])];
         for (let i = 1; i < parts.length && scopes.length; i++) {
@@ -3175,6 +3498,28 @@ async function cmdHover({ selector, tab_id, frame_id, trusted = false }) {
           const el = document.querySelector(sel);
           return el ? [el] : [];
         }
+        const alternatives = [];
+        let depth = 0, quote = '', from = 0;
+        for (let i = 0; i < sel.length; i++) {
+          const c = sel[i];
+          if (c === '\\') { i++; continue; }
+          if (quote) { if (c === quote) quote = ''; continue; }
+          if (c === '"' || c === "'") quote = c;
+          else if (c === '(' || c === '[') depth++;
+          else if (c === ')' || c === ']') depth--;
+          else if (c === ',' && depth === 0) { alternatives.push(sel.slice(from, i)); from = i + 1; }
+        }
+        if (alternatives.length) {
+          alternatives.push(sel.slice(from));
+          const union = new Set();
+          for (const alt of alternatives) {
+            for (const el of deepQueryAll(alt.trim(), firstOnly)) {
+              if (firstOnly) return [el];
+              union.add(el);
+            }
+          }
+          return [...union];
+        }
         const parts = sel.split('>>>').map((s) => s.trim());
         let scopes = [...document.querySelectorAll(parts[0])];
         for (let i = 1; i < parts.length && scopes.length; i++) {
@@ -3242,6 +3587,28 @@ async function cmdPressKey({ key, selector, ctrl = false, shift = false, alt = f
           if (!firstOnly) return [...document.querySelectorAll(sel)];
           const el = document.querySelector(sel);
           return el ? [el] : [];
+        }
+        const alternatives = [];
+        let depth = 0, quote = '', from = 0;
+        for (let i = 0; i < sel.length; i++) {
+          const c = sel[i];
+          if (c === '\\') { i++; continue; }
+          if (quote) { if (c === quote) quote = ''; continue; }
+          if (c === '"' || c === "'") quote = c;
+          else if (c === '(' || c === '[') depth++;
+          else if (c === ')' || c === ']') depth--;
+          else if (c === ',' && depth === 0) { alternatives.push(sel.slice(from, i)); from = i + 1; }
+        }
+        if (alternatives.length) {
+          alternatives.push(sel.slice(from));
+          const union = new Set();
+          for (const alt of alternatives) {
+            for (const el of deepQueryAll(alt.trim(), firstOnly)) {
+              if (firstOnly) return [el];
+              union.add(el);
+            }
+          }
+          return [...union];
         }
         const parts = sel.split('>>>').map((s) => s.trim());
         let scopes = [...document.querySelectorAll(parts[0])];
@@ -3370,6 +3737,28 @@ async function cmdUploadFile({ selector, name, mime_type, content_b64, upload_id
           if (!firstOnly) return [...document.querySelectorAll(sel)];
           const el = document.querySelector(sel);
           return el ? [el] : [];
+        }
+        const alternatives = [];
+        let depth = 0, quote = '', from = 0;
+        for (let i = 0; i < sel.length; i++) {
+          const c = sel[i];
+          if (c === '\\') { i++; continue; }
+          if (quote) { if (c === quote) quote = ''; continue; }
+          if (c === '"' || c === "'") quote = c;
+          else if (c === '(' || c === '[') depth++;
+          else if (c === ')' || c === ']') depth--;
+          else if (c === ',' && depth === 0) { alternatives.push(sel.slice(from, i)); from = i + 1; }
+        }
+        if (alternatives.length) {
+          alternatives.push(sel.slice(from));
+          const union = new Set();
+          for (const alt of alternatives) {
+            for (const el of deepQueryAll(alt.trim(), firstOnly)) {
+              if (firstOnly) return [el];
+              union.add(el);
+            }
+          }
+          return [...union];
         }
         const parts = sel.split('>>>').map((s) => s.trim());
         let scopes = [...document.querySelectorAll(parts[0])];
@@ -3718,6 +4107,28 @@ async function captureForDiff(tabId, selector) {
               if (!firstOnly) return [...document.querySelectorAll(sel)];
               const el = document.querySelector(sel);
               return el ? [el] : [];
+            }
+            const alternatives = [];
+            let depth = 0, quote = '', from = 0;
+            for (let i = 0; i < sel.length; i++) {
+              const c = sel[i];
+              if (c === '\\') { i++; continue; }
+              if (quote) { if (c === quote) quote = ''; continue; }
+              if (c === '"' || c === "'") quote = c;
+              else if (c === '(' || c === '[') depth++;
+              else if (c === ')' || c === ']') depth--;
+              else if (c === ',' && depth === 0) { alternatives.push(sel.slice(from, i)); from = i + 1; }
+            }
+            if (alternatives.length) {
+              alternatives.push(sel.slice(from));
+              const union = new Set();
+              for (const alt of alternatives) {
+                for (const el of deepQueryAll(alt.trim(), firstOnly)) {
+                  if (firstOnly) return [el];
+                  union.add(el);
+                }
+              }
+              return [...union];
             }
             const parts = sel.split('>>>').map((s) => s.trim());
             let scopes = [...document.querySelectorAll(parts[0])];
@@ -4100,6 +4511,28 @@ async function cmdDragAndDrop({ source_selector, target_selector, mode = 'html5'
           const el = document.querySelector(sel);
           return el ? [el] : [];
         }
+        const alternatives = [];
+        let depth = 0, quote = '', from = 0;
+        for (let i = 0; i < sel.length; i++) {
+          const c = sel[i];
+          if (c === '\\') { i++; continue; }
+          if (quote) { if (c === quote) quote = ''; continue; }
+          if (c === '"' || c === "'") quote = c;
+          else if (c === '(' || c === '[') depth++;
+          else if (c === ')' || c === ']') depth--;
+          else if (c === ',' && depth === 0) { alternatives.push(sel.slice(from, i)); from = i + 1; }
+        }
+        if (alternatives.length) {
+          alternatives.push(sel.slice(from));
+          const union = new Set();
+          for (const alt of alternatives) {
+            for (const el of deepQueryAll(alt.trim(), firstOnly)) {
+              if (firstOnly) return [el];
+              union.add(el);
+            }
+          }
+          return [...union];
+        }
         const parts = sel.split('>>>').map((s) => s.trim());
         let scopes = [...document.querySelectorAll(parts[0])];
         for (let i = 1; i < parts.length && scopes.length; i++) {
@@ -4190,7 +4623,7 @@ async function cmdClipboard({ action, text, tab_id }) {
   const tabId = await resolveTabId(tab_id);
   // La pagina deve essere focalizzata per navigator.clipboard
   const tab = await chrome.tabs.get(tabId);
-  await chrome.tabs.update(tabId, { active: true });
+  await tabEdit(() => chrome.tabs.update(tabId, { active: true }));
   await chrome.windows.update(tab.windowId, { focused: true });
 
   const results = await chrome.scripting.executeScript({
@@ -4658,6 +5091,28 @@ async function cmdScrollUntil({ until = 'no_new_content', selector, container, m
           if (!firstOnly) return [...document.querySelectorAll(sel)];
           const el = document.querySelector(sel);
           return el ? [el] : [];
+        }
+        const alternatives = [];
+        let depth = 0, quote = '', from = 0;
+        for (let i = 0; i < sel.length; i++) {
+          const c = sel[i];
+          if (c === '\\') { i++; continue; }
+          if (quote) { if (c === quote) quote = ''; continue; }
+          if (c === '"' || c === "'") quote = c;
+          else if (c === '(' || c === '[') depth++;
+          else if (c === ')' || c === ']') depth--;
+          else if (c === ',' && depth === 0) { alternatives.push(sel.slice(from, i)); from = i + 1; }
+        }
+        if (alternatives.length) {
+          alternatives.push(sel.slice(from));
+          const union = new Set();
+          for (const alt of alternatives) {
+            for (const el of deepQueryAll(alt.trim(), firstOnly)) {
+              if (firstOnly) return [el];
+              union.add(el);
+            }
+          }
+          return [...union];
         }
         const parts = sel.split('>>>').map((s) => s.trim());
         let scopes = [...document.querySelectorAll(parts[0])];

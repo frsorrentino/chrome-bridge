@@ -17,6 +17,13 @@
  * trovava un elemento deepQuery restituisce lo stesso. Gli shadow root chiusi
  * restano fuori: element.shadowRoot è null.
  *
+ * La virgola lega meno di ">>>", come in CSS: «A >>> x, B >>> y» sono due
+ * alternative. Fino alla 1.36.2 si spezzava prima su ">>>" e «x, B» diventava
+ * uno scope: la prima alternativa non poteva più essere il risultato (nota
+ * observe chrome-bridg-365b43c3). deepQuery prende la prima alternativa, nell'ordine
+ * scritto, che trova qualcosa: tra alberi shadow diversi l'ordine del
+ * documento non è definito. Le virgole tra virgolette, [] o () non separano.
+ *
  * Usa il `document` globale, come le copie inline nella pagina.
  */
 
@@ -26,6 +33,28 @@ export function deepQueryAll(sel, firstOnly) {
     if (!firstOnly) return [...document.querySelectorAll(sel)];
     const el = document.querySelector(sel);
     return el ? [el] : [];
+  }
+  const alternatives = [];
+  let depth = 0, quote = '', from = 0;
+  for (let i = 0; i < sel.length; i++) {
+    const c = sel[i];
+    if (c === '\\') { i++; continue; }
+    if (quote) { if (c === quote) quote = ''; continue; }
+    if (c === '"' || c === "'") quote = c;
+    else if (c === '(' || c === '[') depth++;
+    else if (c === ')' || c === ']') depth--;
+    else if (c === ',' && depth === 0) { alternatives.push(sel.slice(from, i)); from = i + 1; }
+  }
+  if (alternatives.length) {
+    alternatives.push(sel.slice(from));
+    const union = new Set();
+    for (const alt of alternatives) {
+      for (const el of deepQueryAll(alt.trim(), firstOnly)) {
+        if (firstOnly) return [el];
+        union.add(el);
+      }
+    }
+    return [...union];
   }
   const parts = sel.split('>>>').map((s) => s.trim());
   let scopes = [...document.querySelectorAll(parts[0])];

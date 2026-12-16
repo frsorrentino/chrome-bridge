@@ -3,6 +3,7 @@
  * Parte di service-worker.js, che lo importa: vedi la nota in testa a quel file.
  */
 import { createPacer } from '../lib/capture-pacing.js';
+import { tabEdit } from '../lib/tab-edit.js';
 
 // --- Utility: captureVisibleTab con timeout ---
 // Su ChromeOS una finestra totalmente occlusa/congelata può non produrre mai
@@ -118,12 +119,12 @@ async function withTabVisibleUnlocked(tabId, fn) {
   const wasMinimized = win.state === 'minimized';
 
   if (wasMinimized) await chrome.windows.update(tab.windowId, { state: 'normal', focused: false });
-  if (!tab.active) await chrome.tabs.update(tabId, { active: true });
+  if (!tab.active) await tabEdit(() => chrome.tabs.update(tabId, { active: true }));
   try {
     return await fn(tab);
   } finally {
     if (restoreTabId) {
-      try { await chrome.tabs.update(restoreTabId, { active: true }); } catch { /* tab chiuso nel frattempo */ }
+      try { await tabEdit(() => chrome.tabs.update(restoreTabId, { active: true })); } catch { /* tab chiuso nel frattempo */ }
     }
     if (wasMinimized) {
       try { await chrome.windows.update(tab.windowId, { state: 'minimized' }); } catch { /* finestra chiusa */ }

@@ -115,7 +115,7 @@ const MessageType = Object.freeze({
 });
 
 // Versione
-const VERSION               = '1.36.2';
+const VERSION               = '1.36.3';
 
 // Configurazione
 const DEFAULT_PORT          = 8765;

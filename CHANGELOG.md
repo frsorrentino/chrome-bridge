@@ -28,6 +28,35 @@ finestra app con le sole sessioni, poi `tab_action close` sulla home (sola nel
 suo popup) la chiude subito. La finestra resta di tipo `app` e accetta schede
 nuove con `tab_action duplicate`. Il difetto (timeout muto) resta da chiudere.
 
+## 1.36.3 — 2026-12-16
+
+Fixes from the claude-observe notes collected since 14/12: of 18 new notes, 5
+were defects (fixed here), 6 site selectors that matched nothing and 7 Chrome
+limits or uses the error message already explains. The extension changes:
+manifest 1.36.3, new Chrome Web Store package. Task
+chrome-bridge-observe-16-12.
+
+### Fixed
+
+- **A comma list with `>>>` lost its first alternative.** `A >>> x, B >>> y`
+  was split on `>>>` first, so `x, B` became a scope and `x` could never be
+  the result. The comma now binds loosest, as in CSS: each alternative is
+  resolved on its own; single-element tools take the first alternative, in
+  the order written, that matches, and list tools join them without
+  duplicates. Commas inside quotes, `[]` and `()` do not split.
+- **"Tabs cannot be edited right now (user may be dragging a tab)."** Chrome
+  locks the tab strip while the user drags a tab, and `create_tab` and
+  `navigate` passed the error on. Tab and window changes (`create_tab`,
+  `navigate`, `move_tab`, `tab_action`, `clipboard`, and the tab switch
+  before a capture) now retry for up to 5 s; if the lock stays, the message
+  says to finish or cancel the drag.
+- **`create_tab` with no browser window open** answered «No current window».
+  It now opens the tab in a new window and says so in `note`.
+- **A screenshot of a `chrome://` page** answered «The 'activeTab' permission
+  is not in effect because this extension has not been in invoked.». It now
+  names the tab and its URL, says Chrome lets no extension capture that page,
+  and gives the remedy, as script errors on those pages already did.
+
 ## 1.36.2 — 2026-12-14
 
 Fixes from two field reports (GitHub issues #8 and #9). The extension

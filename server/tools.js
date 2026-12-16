@@ -569,6 +569,10 @@ function observedProcedure(name, d) {
 
 // Errori di executeScript su pagine chiuse alle estensioni (vedi blockedPageMessage).
 const BLOCKED_PAGE = /^(Cannot access a chrome:\/\/ URL|Cannot access a chrome-extension:\/\/ URL of different extension|The extensions gallery cannot be scripted)/;
+// captureVisibleTab sulle stesse pagine: <all_urls> non le copre e Chrome
+// chiede activeTab, che si ottiene solo con un clic sull'icona (nota observe
+// chrome-bridg-5c9a05c2, screenshot su chrome://downloads/, riprodotta il 16/12/2026).
+const BLOCKED_CAPTURE = /^The 'activeTab' permission is not in effect/;
 
 // Quattro gruppi di tool vicini (Glama, TDQS del 06/12/2026: disambiguazione
 // 3/5, «the boundaries are conceptual rather than structural»): ogni tool del
@@ -719,7 +723,7 @@ export function registerTools(server, wsManager, caps = 'all', options = {}) {
   // «Cannot access a chrome:// URL» e basta: senza tab_id il modello non
   // sapeva nemmeno quale scheda fosse (nota observe chrome-bridg-8ae5c8ad).
   // Il messaggio resta in testa; si aggiungono scheda, URL e rimedio.
-  async function blockedPageMessage(raw, tab_id) {
+  async function blockedPageMessage(raw, tab_id, what = 'run scripts') {
     let tab = null;
     try {
       const tabs = await wsManager.sendCommand(MessageType.GET_TABS, {});
@@ -727,7 +731,7 @@ export function registerTools(server, wsManager, caps = 'all', options = {}) {
       tab = tab_id != null ? list.find((t) => t.id === tab_id) : list.find((t) => t.active);
     } catch { /* senza elenco schede resta il rimedio */ }
     const where = tab ? `tab ${tab.id} shows ${tab.url}` : 'the target tab shows a browser page';
-    return `${raw.replace(/\.$/, '')} — ${where}, where Chrome lets no extension run scripts. `
+    return `${raw.replace(/\.$/, '')} — ${where}, where Chrome lets no extension ${what}. `
       + 'Navigate that tab to a web page, or pass the tab_id of one (get_tabs lists them); '
       + 'without tab_id the tool acts on the tab last navigated in this session, else the active tab.';
   }
@@ -770,6 +774,7 @@ export function registerTools(server, wsManager, caps = 'all', options = {}) {
       const gone = /No tab with id|No active tab|No tab found/i.test(err?.message ?? '');
       if (!gone) {
         if (BLOCKED_PAGE.test(err?.message ?? '')) err.message = await blockedPageMessage(err.message, params.tab_id);
+        else if (BLOCKED_CAPTURE.test(err?.message ?? '')) err.message = await blockedPageMessage(err.message, params.tab_id, 'capture the screen');
         else if (/^Command \S+ timed out after/.test(err?.message ?? '')) err.message = await timeoutMessage(err.message, params.tab_id);
         throw err;
       }
