@@ -28,13 +28,17 @@ finestra app con le sole sessioni, poi `tab_action close` sulla home (sola nel
 suo popup) la chiude subito. La finestra resta di tipo `app` e accetta schede
 nuove con `tab_action duplicate`. Il difetto (timeout muto) resta da chiudere.
 
-## 1.36.3 — 2026-12-16
+## 1.36.4 — 2026-12-16
 
 Fixes from the claude-observe notes collected since 14/12: of 18 new notes, 5
 were defects (fixed here), 6 site selectors that matched nothing and 7 Chrome
 limits or uses the error message already explains. The extension changes:
-manifest 1.36.3, new Chrome Web Store package. Task
+manifest 1.36.4, new Chrome Web Store package. Task
 chrome-bridge-observe-16-12.
+
+1.36.3 was tagged but never published: the version of the generated plugin
+manifest (plugin/.claude-plugin/plugin.json) stayed 1.36.2, and the test that
+compares it stopped the publish workflows.
 
 ### Fixed
 
