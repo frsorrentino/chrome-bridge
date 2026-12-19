@@ -154,6 +154,18 @@ function persistStats() {
   chrome.storage.session.set({ sessionStats }).catch(() => {});
 }
 
+// Comandi riusciti, per la richiesta di recensione del popup (telemetry.js).
+// Resta in chrome.storage.local e non esce dal computer; a soglia raggiunta
+// non si scrive più.
+let reviewUsage = null;
+async function noteCommandOk() {
+  const { countUse, usageReady } = globalThis.__cbTelemetry;
+  if (!reviewUsage) ({ reviewUsage } = await chrome.storage.local.get({ reviewUsage: { ok: 0, days: [] } }));
+  if (usageReady(reviewUsage)) return;
+  reviewUsage = countUse(reviewUsage, new Date().toISOString().slice(0, 10));
+  await chrome.storage.local.set({ reviewUsage });
+}
+
 // Boot del service worker: MV3 lo termina e lo rianima, azzerando ogni stato
 // in RAM (browserNetLog, mainFrameHeaders, diffBaselines, httpAuthCreds). La
 // perdita era indistinguibile da "nessun dato": esporre il boot permette ai
@@ -304,6 +316,7 @@ function connect() {
         data: result,
         timestamp: Date.now(),
       });
+      noteCommandOk().catch(() => {});
     } catch (err) {
       sessionStats.recentErrors = pushError(sessionStats.recentErrors, {
         ts: Date.now(), tool: msg.type, message: err.message || String(err),

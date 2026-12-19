@@ -25,5 +25,31 @@
     }, null, 2);
   }
 
-  globalThis.__cbTelemetry = { pushError, buildDiagnostics };
+  // Richiesta di recensione nel popup: una sola, a chi lo usa davvero (20
+  // comandi riusciti in almeno 3 giorni diversi). Nessun premio: le regole
+  // dello Store vietano le recensioni incentivate. ask.state: 'later' (con
+  // until), 'never', 'done'.
+  const REVIEW_URL = 'https://chromewebstore.google.com/detail/bioknpaeahidbelaljjohjofiloeodmb/reviews';
+  const REVIEW_MIN_OK = 20;
+  const REVIEW_MIN_DAYS = 3;
+
+  function countUse(usage, day) {
+    const u = usage || { ok: 0, days: [] };
+    const days = u.days.includes(day) || u.days.length >= REVIEW_MIN_DAYS ? u.days : u.days.concat([day]);
+    return { ok: u.ok + 1, days };
+  }
+
+  function usageReady(usage) {
+    return Boolean(usage) && usage.ok >= REVIEW_MIN_OK && usage.days.length >= REVIEW_MIN_DAYS;
+  }
+
+  function shouldAskReview(usage, ask, now) {
+    if (!usageReady(usage)) return false;
+    const a = ask || {};
+    if (a.state === 'never' || a.state === 'done') return false;
+    if (a.state === 'later') return now >= (a.until || 0);
+    return true;
+  }
+
+  globalThis.__cbTelemetry = { pushError, buildDiagnostics, countUse, usageReady, shouldAskReview, REVIEW_URL };
 })();

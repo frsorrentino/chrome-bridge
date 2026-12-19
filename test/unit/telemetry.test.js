@@ -49,3 +49,37 @@ test('buildDiagnostics con serverVersion null → "unknown"', () => {
   }));
   assert.equal(parsed.server, 'unknown');
 });
+
+// Richiesta di recensione (scheda Store, compito chrome-bridge-store-scheda-19-12):
+// una sola, dopo 20 comandi riusciti in almeno 3 giorni diversi; «Più tardi»
+// la rimanda di 14 giorni una volta sola, «No» e «Recensisci» la chiudono per sempre.
+const { countUse, shouldAskReview, REVIEW_URL } = globalThis.__cbTelemetry;
+const DAY = 86400000;
+
+test('countUse conta i riusciti e tiene i giorni distinti, al più 3', () => {
+  let u = { ok: 0, days: [] };
+  for (const d of ['2026-12-01', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04']) u = countUse(u, d);
+  assert.equal(u.ok, 5);
+  assert.deepEqual(u.days, ['2026-12-01', '2026-12-02', '2026-12-03']);
+});
+
+test('shouldAskReview: sì solo con 20 riusciti in 3 giorni', () => {
+  const now = Date.UTC(2026, 11, 20);
+  assert.equal(shouldAskReview({ ok: 19, days: ['a', 'b', 'c'] }, {}, now), false);
+  assert.equal(shouldAskReview({ ok: 200, days: ['a', 'b'] }, {}, now), false);
+  assert.equal(shouldAskReview({ ok: 20, days: ['a', 'b', 'c'] }, {}, now), true);
+  assert.equal(shouldAskReview(undefined, undefined, now), false);
+});
+
+test('shouldAskReview: «No» e «Recensisci» chiudono, «Più tardi» rimanda di 14 giorni', () => {
+  const ready = { ok: 20, days: ['a', 'b', 'c'] };
+  const now = Date.UTC(2026, 11, 20);
+  assert.equal(shouldAskReview(ready, { state: 'never' }, now), false);
+  assert.equal(shouldAskReview(ready, { state: 'done' }, now), false);
+  assert.equal(shouldAskReview(ready, { state: 'later', until: now + 14 * DAY }, now + 13 * DAY), false);
+  assert.equal(shouldAskReview(ready, { state: 'later', until: now + 14 * DAY }, now + 14 * DAY), true);
+});
+
+test('REVIEW_URL è la pagina delle recensioni della scheda', () => {
+  assert.equal(REVIEW_URL, 'https://chromewebstore.google.com/detail/bioknpaeahidbelaljjohjofiloeodmb/reviews');
+});

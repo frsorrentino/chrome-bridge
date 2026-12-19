@@ -73,6 +73,13 @@ body {
   background: var(--warn-bg); color: var(--warn-fg);
 }
 .warn b { display: block; margin-bottom: 2px; }
+.ask {
+  margin: 0 14px 10px; padding: 10px 12px;
+  border: 1px solid var(--border); border-radius: 8px;
+  font-size: 12px; line-height: 1.45; background: var(--surface);
+}
+.ask-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.ask-acts .abtn { flex: 0 0 auto; padding: 5px 10px; font-size: 12px; }
 .fixbtn {
   margin-top: 8px; padding: 5px 12px;
   border: none; border-radius: 6px; cursor: pointer;

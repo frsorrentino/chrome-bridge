@@ -123,6 +123,18 @@ $('diagnostics').addEventListener('click', async () => {
   setTimeout(() => { $('diagnostics').textContent = '⧉ Diagnostica'; }, 1500);
 });
 
+// --- Richiesta di recensione: una sola, «Più tardi» al massimo una volta ---
+chrome.storage.local.get({ reviewUsage: null, reviewAsk: {} }, ({ reviewUsage, reviewAsk }) => {
+  const t = globalThis.__cbTelemetry;
+  if (!t.shouldAskReview(reviewUsage, reviewAsk, Date.now())) return;
+  $('review-ask').hidden = false;
+  if (reviewAsk.later) $('review-later').hidden = true;
+  const close = (ask) => { chrome.storage.local.set({ reviewAsk: ask }); $('review-ask').hidden = true; };
+  $('review-go').addEventListener('click', () => { close({ state: 'done' }); chrome.tabs.create({ url: t.REVIEW_URL }); });
+  $('review-later').addEventListener('click', () => close({ state: 'later', later: 1, until: Date.now() + 14 * 86400000 }));
+  $('review-never').addEventListener('click', () => close({ state: 'never' }));
+});
+
 // --- Config (collassata dietro ⚙) ---
 $('toggle-config').addEventListener('click', () => {
   $('config').hidden = !$('config').hidden;
