@@ -776,6 +776,24 @@ export function registerTools(server, wsManager, caps = 'all', options = {}) {
         if (BLOCKED_PAGE.test(err?.message ?? '')) err.message = await blockedPageMessage(err.message, params.tab_id);
         else if (BLOCKED_CAPTURE.test(err?.message ?? '')) err.message = await blockedPageMessage(err.message, params.tab_id, 'capture the screen');
         else if (/^Command \S+ timed out after/.test(err?.message ?? '')) err.message = await timeoutMessage(err.message, params.tab_id);
+        // L'estensione cade a comando in corso (Chrome chiuso o sospeso,
+        // estensione ricaricata, service worker riavviato): il messaggio nudo
+        // non diceva che l'esito è incerto né che il comando dopo aspetta la
+        // riconnessione (nota observe chrome-bridg-e6d6f036).
+        else if (/^(Chrome e|E)xtension disconnected$/.test(err?.message ?? '')) {
+          err.message = `${err.message} while ${type} was running (Chrome closed or suspended, the extension reloaded or updated, or its service worker restarted): `
+            + 'the command may or may not have taken effect. The next call waits for the extension to reconnect; '
+            + 'check the page state before repeating an action that is not idempotent (click, type_text, form submit).';
+        }
+        // fetch() dà «Failed to fetch» senza causa quando la richiesta muore
+        // prima di una risposta (nota observe chrome-bridg-ebae16db).
+        else if (type === MessageType.HTTP_REQUEST && /^Failed to fetch/.test(err?.message ?? '')) {
+          let where = String(params.url ?? '');
+          try { where = new URL(where).origin; } catch { /* resta la URL com'è */ }
+          err.message = `${err.message}: the request to ${where} failed before any response, and Chrome gives no reason here. `
+            + 'Usual causes: DNS name not found, connection refused or reset, TLS/certificate error, or a block by an extension, '
+            + 'by network_rules or by policy. navigate to the URL shows Chrome\'s error page with the cause.';
+        }
         throw err;
       }
       // tab_id esplicito di una scheda chiusa: il messaggio nudo faceva
