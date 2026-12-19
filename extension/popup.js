@@ -25,7 +25,7 @@ function setLang(next) {
   $('lang').value = lang;
   applyStrings(document, lang);
   renderState(currentState);
-  if (lastData) renderPopupData(lastData);
+  $('st-last-ago').textContent = agoLabel(lastData?.stats?.lastToolTs);
 }
 
 function renderPopupData(d) {
