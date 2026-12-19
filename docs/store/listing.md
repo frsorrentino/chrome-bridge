@@ -2,13 +2,15 @@
 
 ## Name
 
-Chrome Bridge for Claude Code
+Chrome Bridge for Claude Code – AI browser automation
+
+It is the manifest `name`: it changes only with a release that uploads a new package (approved by Franz on 19/12/2026, task chrome-bridge-store-scheda-19-12, choice N1).
 
 ## Summary (max 132 chars)
 
-On the Store the summary is the manifest `description` (today: "Bridge your browser to Claude Code: 69 token-efficient web-dev automation tools over a local WebSocket. ChromeOS included."). The line below is the positioning version: it reaches the Store only by moving it into `extension/manifest.json` in a release that uploads a new package.
+The manifest `description`, so it too reaches the Store only with a new package:
 
-Lend Claude Code a tab of your own logged-in Chrome and get it back. 69 web-dev tools. ChromeOS too.
+Claude Code drives a tab of your own logged-in Chrome, then hands it back. AI browser automation over local MCP; 69 web-dev tools.
 
 ## Category
 
@@ -24,33 +26,35 @@ This extension has a single purpose: it lets the user's own Claude Code CLI (run
 
 ## Detailed description
 
-Chrome Bridge lets Claude Code — Anthropic's CLI coding agent — develop and debug web pages in the Chrome you are already using, signed in. No headless instance, no debugging port, no cloud service: a local WebSocket (localhost:8765) bridges the Claude Code MCP server on your machine to this extension. When a step needs you, it hands the tab back and continues after you.
+Pasted by hand in the Developer Console (the API does not cover listing texts), with the store icon `docs/store/proposta-2026-12-19/icon-b-prompt-128.png`.
 
-Built to be token-efficient: the agent acts on compact element references instead of screenshots, tables are filtered and paginated server-side before they reach the model, and every output is capped — so complex sessions cost far fewer tokens.
+Chrome Bridge for Claude Code connects Claude Code, Anthropic's coding agent in your terminal, to the Chrome you already use: your tabs, signed in. Claude Code borrows a tab, works in it and hands it back. When a step needs you (a login, a 2FA code, a CAPTCHA, a choice), a banner in the page asks you, and the agent continues after you. It never types your credentials.
 
-69 specialized web-development tools:
+AI browser automation without a second browser: no headless instance, no debugging port, no cloud relay. The open-source chrome-bridge MCP server on your machine talks to this extension over a local WebSocket (localhost:8765), and nothing leaves your computer.
 
-• Debugging — console logs with source-mapped stacks, which CSS rule sets each style, JS execution, dev-server error overlays, background page watch
-• Network — monitor requests, mock/block/redirect, record and replay API responses with forced errors, HAR export
-• Screenshots — viewport (one per device preset), element with zoom, full page, visual regression against a baseline, a design mockup or another URL; captures run in the background without stealing window focus
-• Audits — one call for accessibility, keyboard navigation, SEO, security headers, broken links, web vitals, unused CSS, slow plugins and CDN cache; cookie-consent audit; tracking pixels decoded
-• DOM — query selectors (shadow-DOM piercing), read pages as markdown, list interactive elements, read a form as filled, modify the DOM
-• Input — click, type, press keys, fill forms, drag & drop, upload files; hand the tab back to the user when a step needs them
-• Navigation & tabs — open, close, navigate, list tabs; move, tile and lay out windows
-• Emulation — media, geolocation, viewport, zoom
+Built to spend few tokens: the agent acts on compact element references instead of screenshots, tables are filtered and paginated before they reach the model, and every output is capped.
 
-Cross-platform: Windows, macOS, Linux — any desktop Chrome 135+. Also the only Claude Code browser automation that works on ChromeOS (Crostini).
+69 web-development tools:
+• Debugging: console logs with stack traces mapped to your source files when the page logs them, which CSS rule sets each style, JS execution, dev-server error overlays, background page watch
+• Network: monitor requests, mock, block or redirect them, record and replay API responses with forced errors, HAR export, HTTP requests with your cookies
+• Screenshots: viewport, element with zoom, full page, visual regression against a baseline, a design mockup or another URL; captures run in the background without stealing focus
+• Audits: accessibility, keyboard navigation, SEO, security headers, broken links, web vitals, unused CSS, CDN cache, cookie consent, tracking pixels
+• DOM: selectors that pierce shadow DOM, pages as markdown, interactive elements with refs, forms as filled
+• Input: click, type, keys, form filling, drag and drop, file upload; hand the tab back to you when a step needs you
+• Tabs and windows: open, navigate, move, tile and lay out windows
+• Emulation: media, geolocation, viewport, zoom
 
-REQUIREMENTS
+Windows, macOS, Linux and ChromeOS (Crostini), any desktop Chrome 135 or newer.
 
-This extension is a companion to the open-source chrome-bridge MCP server and requires it to be installed and configured with Claude Code:
-https://github.com/frsorrentino/chrome-bridge
+SETUP
+This extension is the browser half of the open-source chrome-bridge MCP server. Install the server for Claude Code from https://github.com/frsorrentino/chrome-bridge (npm package chrome-bridge-mcp). The execute_js tool also needs the "Allow user scripts" toggle on the extension's details page (chrome://extensions).
 
-The execute_js tool additionally requires enabling the "Allow user scripts" toggle in the extension's details page (chrome://extensions).
+Several extensions share the "Chrome Bridge" name. This one is published by Francesco Sorrentino, and its source is github.com/frsorrentino/chrome-bridge.
 
 PRIVACY
+The extension talks only to localhost: no remote server, no analytics, no data collection. Privacy policy: https://frsorrentino.github.io/chrome-bridge/privacy
 
-Everything stays on your machine. The extension talks only to localhost — no remote servers, no analytics, no data collection. Privacy policy: https://frsorrentino.github.io/chrome-bridge/privacy
+Chrome Bridge for Claude Code is an independent project, not affiliated with or endorsed by Anthropic or Google. Claude and Claude Code are trademarks of Anthropic.
 
 ## URLs for the form
 
