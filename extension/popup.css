@@ -121,7 +121,7 @@ body {
   margin: 0 14px 14px; padding: 10px;
   border-radius: 8px; background: var(--surface); font-size: 12px;
 }
-.config input {
+.config input, .config select {
   width: 100%; padding: 4px 6px;
   border: 1px solid var(--border); border-radius: 4px;
   background: var(--bg); color: var(--fg);
