@@ -1,0 +1,1 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><rect id="tile" x="8" y="8" width="112" height="112" rx="26" fill="#1C1917"/><path id="chevron" d="M30 38L56 64L30 90" fill="none" stroke="#FBBF24" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/><path id="cursor" d="M66 90H98" stroke="#FAFAF9" stroke-width="12" stroke-linecap="round"/></svg>
