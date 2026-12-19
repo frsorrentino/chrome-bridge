@@ -28,6 +28,25 @@ finestra app con le sole sessioni, poi `tab_action close` sulla home (sola nel
 suo popup) la chiude subito. La finestra resta di tipo `app` e accetta schede
 nuove con `tab_action duplicate`. Il difetto (timeout muto) resta da chiudere.
 
+## 1.36.5 — 2026-12-19
+
+Fixes from the claude-observe notes collected since 16/12: of 20 new notes, 2
+were defects (fixed here), 7 site selectors that matched nothing and 11 Chrome
+limits or uses the error message already explains. Server only: the extension
+does not change, manifest stays 1.36.4. Task chrome-bridge-observe-19-12.
+
+- `http_request`: a request that died before any response answered with the
+  bare «Failed to fetch» of `fetch()`. The error now names the origin, the usual
+  causes (DNS, refused or reset connection, TLS, a block by an extension,
+  network_rules or policy) and `navigate` as the way to see Chrome's own error
+  page (note chrome-bridg-ebae16db).
+- An extension that disconnects while a command runs (Chrome closed or
+  suspended, extension reloaded, service worker restarted) answered «Chrome
+  extension disconnected». The error now names the command, says its effect is
+  uncertain, that the next call waits for the extension to reconnect, and to
+  check the page before repeating an action that is not idempotent (note
+  chrome-bridg-e6d6f036).
+
 ## 1.36.4 — 2026-12-16
 
 Fixes from the claude-observe notes collected since 14/12: of 18 new notes, 5
