@@ -28,6 +28,24 @@ finestra app con le sole sessioni, poi `tab_action close` sulla home (sola nel
 suo popup) la chiude subito. La finestra resta di tipo `app` e accetta schede
 nuove con `tab_action duplicate`. Il difetto (timeout muto) resta da chiudere.
 
+## 1.37.0 — 2026-12-19
+
+Chrome Web Store listing, approved by Franz on 19/12 (task
+chrome-bridge-store-scheda-19-12; proposal in docs/store/proposta-2026-12-19/).
+The extension changes: manifest 1.37.0, new Chrome Web Store package.
+
+- New name: «Chrome Bridge for Claude Code – AI browser automation», and a new
+  summary that leads with Claude Code. Another extension with the same name and
+  a near-identical icon outranked this one on «chrome bridge ai».
+- New icon: a «>_» prompt, amber and white on a dark tile, readable at 16 px.
+  The old one (white bridge on a blue-violet gradient) was nearly identical to
+  the other extension's.
+- Review request in the popup, once: after 20 successful commands on at least 3
+  different days, the popup asks for a Chrome Web Store review. «Più tardi»
+  postpones it by 14 days, once; «No, grazie» and the review link close it for
+  good. No reward of any kind (Store rules forbid incentivized reviews). The
+  counter stays in chrome.storage.local and stops at the threshold.
+
 ## 1.36.5 — 2026-12-19
 
 Fixes from the claude-observe notes collected since 16/12: of 20 new notes, 2
