@@ -1,26 +1,32 @@
 const $ = (id) => document.getElementById(id);
 
-const stateLabels = {
-  connected: 'Connesso',
-  connecting: 'Connessione…',
-  disconnected: 'Disconnesso',
-  refused: 'In attesa: un altro browser è collegato',
-};
+const { pick, applyStrings } = globalThis.__cbI18n;
+let lang = 'en';
+let currentState = 'disconnected';
+const t = (key) => pick(lang)[key];
 
 function renderState(state) {
+  currentState = state;
   $('indicator').className = `dot ${state}`;
-  $('status-text').textContent = stateLabels[state] || state;
+  $('status-text').textContent = t(state) || state;
 }
 
 function agoLabel(ts) {
-  if (!ts) return 'ultimo';
+  if (!ts) return t('last');
   const s = Math.round((Date.now() - ts) / 1000);
-  if (s < 60) return `ultimo · ${s}s fa`;
-  if (s < 3600) return `ultimo · ${Math.round(s / 60)}m fa`;
-  return `ultimo · ${Math.round(s / 3600)}h fa`;
+  const n = s < 60 ? `${s}s` : s < 3600 ? `${Math.round(s / 60)}m` : `${Math.round(s / 3600)}h`;
+  return `${t('last')} · ${n} ${t('ago')}`;
 }
 
 let lastData = null;
+
+function setLang(next) {
+  lang = globalThis.__cbI18n.STRINGS[next] ? next : 'en';
+  $('lang').value = lang;
+  applyStrings(document, lang);
+  renderState(currentState);
+  if (lastData) renderPopupData(lastData);
+}
 
 function renderPopupData(d) {
   lastData = d;
@@ -79,6 +85,11 @@ function renderPageInfo(info) {
 }
 
 // --- Caricamento iniziale ---
+chrome.storage.local.get({ lang: 'en' }, (cfg) => setLang(cfg.lang));
+$('lang').addEventListener('change', () => {
+  chrome.storage.local.set({ lang: $('lang').value });
+  setLang($('lang').value);
+});
 chrome.runtime.sendMessage({ type: 'getPopupData' }, (d) => { if (d) renderPopupData(d); });
 chrome.runtime.sendMessage({ type: 'getPageInfo' }, (info) => renderPageInfo(info));
 
@@ -119,8 +130,8 @@ $('diagnostics').addEventListener('click', async () => {
     recentErrors: d.stats?.recentErrors ?? [],
   });
   await navigator.clipboard.writeText(report);
-  $('diagnostics').textContent = '✓ Copiato';
-  setTimeout(() => { $('diagnostics').textContent = '⧉ Diagnostica'; }, 1500);
+  $('diagnostics').textContent = t('copied');
+  setTimeout(() => { $('diagnostics').textContent = t('diagnostics'); }, 1500);
 });
 
 // --- Config (collassata dietro ⚙) ---

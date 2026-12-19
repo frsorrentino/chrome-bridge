@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <link rel="stylesheet" href="popup.css">
@@ -13,52 +13,59 @@
 
   <div class="status-row">
     <span id="indicator" class="dot disconnected"></span>
-    <b id="status-text">Disconnesso</b>
+    <b id="status-text">Disconnected</b>
     <span class="ws-url" id="ws-url">ws://localhost:8765</span>
   </div>
 
   <div id="us-warning" class="warn" hidden>
-    <b>⚠ Script utente disattivati</b>
-    <span>execute_js e wait_for(function) non sono disponibili senza il permesso dedicato.</span>
-    <button id="us-fix" class="fixbtn">Apri impostazioni →</button>
+    <b data-i18n="usTitle">⚠ User scripts disabled</b>
+    <span data-i18n="usBody">execute_js and wait_for(function) are unavailable without the "Allow user scripts" permission.</span>
+    <button id="us-fix" class="fixbtn" data-i18n="usFix">Open settings →</button>
   </div>
 
   <section class="card" id="page-card">
-    <div class="card-title">Pagina corrente</div>
+    <div class="card-title" data-i18n="currentPage">Current page</div>
     <div id="page-body">
-      <div class="kv"><span>Errori console</span><b id="pg-errors">—</b></div>
+      <div class="kv"><span data-i18n="consoleErrors">Console errors</span><b id="pg-errors">—</b></div>
       <div class="kv"><span>LCP / CLS</span><b id="pg-vitals">—</b></div>
       <div class="kv"><span>Stack</span><b id="pg-stack">—</b></div>
-      <div class="hint" id="pg-hint" hidden>Attiva "Capture console &amp; metrics" (⚙) per errori e metriche.</div>
+      <div class="hint" id="pg-hint" hidden data-i18n="pgHint">Turn on "Capture console &amp; metrics" (⚙) for errors and metrics.</div>
     </div>
-    <div id="page-unavailable" hidden>Non disponibile su questa pagina.</div>
+    <div id="page-unavailable" hidden data-i18n="unavailable">Not available on this page.</div>
   </section>
 
   <div class="stats">
-    <div class="stat"><div class="n" id="st-calls">0</div><div class="l">tool call</div></div>
-    <div class="stat"><div class="n small" id="st-last">—</div><div class="l" id="st-last-ago">ultimo</div></div>
-    <div class="stat"><div class="n" id="st-errors">0</div><div class="l">errori</div></div>
+    <div class="stat"><div class="n" id="st-calls">0</div><div class="l" data-i18n="toolCalls">tool call</div></div>
+    <div class="stat"><div class="n small" id="st-last">—</div><div class="l" id="st-last-ago">last</div></div>
+    <div class="stat"><div class="n" id="st-errors">0</div><div class="l" data-i18n="errors">errors</div></div>
   </div>
 
   <div id="err-list" class="card" hidden>
-    <div class="card-title">Errori recenti</div>
+    <div class="card-title" data-i18n="recentErrors">Recent errors</div>
     <ul id="err-items"></ul>
   </div>
 
   <div class="acts">
-    <button id="reconnect" class="abtn">↻ Riconnetti</button>
-    <button id="diagnostics" class="abtn">⧉ Diagnostica</button>
-    <button id="toggle-config" class="abtn icon" title="Impostazioni">⚙</button>
+    <button id="reconnect" class="abtn" data-i18n="reconnect">↻ Reconnect</button>
+    <button id="diagnostics" class="abtn" data-i18n="diagnostics">⧉ Diagnostics</button>
+    <button id="toggle-config" class="abtn icon" title="Settings" data-i18n-title="settings">⚙</button>
   </div>
 
   <div class="config" id="config" hidden>
-    <label>Porta <input type="number" id="port" min="1" max="65535"></label>
-    <label>Token <input type="password" id="token" placeholder="(nessuno)"></label>
+    <label><span data-i18n="port">Port</span> <input type="number" id="port" min="1" max="65535"></label>
+    <label>Token <input type="password" id="token" placeholder="(none)" data-i18n-placeholder="none"></label>
     <label class="check"><input type="checkbox" id="instrument"> Capture console &amp; metrics</label>
-    <button id="save" class="abtn primary">Salva e riconnetti</button>
+    <label><span data-i18n="language">Language</span>
+      <select id="lang">
+        <option value="en">English</option>
+        <option value="it">Italiano</option>
+      </select>
+    </label>
+    <button id="save" class="abtn primary" data-i18n="save">Save and reconnect</button>
   </div>
 
   <script src="telemetry.js"></script>
+  <script src="popup-i18n.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>
