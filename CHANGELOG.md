@@ -28,6 +28,16 @@ finestra app con le sole sessioni, poi `tab_action close` sulla home (sola nel
 suo popup) la chiude subito. La finestra resta di tipo `app` e accetta schede
 nuove con `tab_action duplicate`. Il difetto (timeout muto) resta da chiudere.
 
+## 1.37.1 — 2026-12-20
+
+The extension changes: manifest 1.37.1, new Chrome Web Store package.
+
+- The popup's review request is in English («Leave a review», «Later», «No
+  thanks»): most Chrome Web Store users do not read Italian. The rest of the
+  popup is unchanged.
+- Store assets: the promo tile and the first screenshot show the «>_» icon and
+  69 tools (they still had the old icon and 60 tools).
+
 ## 1.37.0 — 2026-12-19
 
 Chrome Web Store listing, approved by Franz on 19/12 (task
