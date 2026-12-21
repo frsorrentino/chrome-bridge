@@ -227,7 +227,48 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     sendResponse({ ok: true });
     return;
   }
+  // Tasto Diagnostica: conta e invia le segnalazioni. Solo dal popup: una
+  // pagina o uno script iniettato (sender.tab) non arriva al server.
+  if (msg.type === 'reportSummary' || msg.type === 'reportSend') {
+    if (!globalThis.__cbTelemetry.fromPopup(sender, chrome.runtime.id, chrome.runtime.getURL('popup.html'))) return;
+    const req = msg.type === 'reportSummary'
+      ? { action: 'summary' }
+      : { action: 'send', ids: Array.isArray(msg.ids) ? msg.ids.map(String) : [] };
+    askServerReport(req, msg.type === 'reportSummary' ? REPORT_SUMMARY_MS : REPORT_SEND_MS)
+      .then((data) => sendResponse({ ok: true, data }))
+      .catch((e) => sendResponse({ ok: false, error: e.message || String(e) }));
+    return true;
+  }
 });
+
+// Richieste del popup al server (report_request → report_result). Un server
+// precedente alla 1.38.0 non risponde: scade il tempo e il popup lo dice.
+const REPORT_SUMMARY_MS = 15000;
+const REPORT_SEND_MS = 75000; // l'invio riprova una volta, 30 s per tentativo
+const reportWaits = new Map();
+let reportSeq = 0;
+
+function askServerReport(req, ms) {
+  return new Promise((resolve, reject) => {
+    if (!ws || ws.readyState !== WebSocket.OPEN) { reject(new Error('server not connected')); return; }
+    const id = `report-${Date.now()}-${++reportSeq}`;
+    const timer = setTimeout(() => {
+      reportWaits.delete(id);
+      reject(new Error('the server did not answer: it may be older than 1.38.0'));
+    }, ms);
+    reportWaits.set(id, { resolve, reject, timer });
+    sendMessage({ type: 'report_request', id, ...req });
+  });
+}
+
+function settleReport(msg) {
+  const w = reportWaits.get(msg.id);
+  if (!w) return;
+  reportWaits.delete(msg.id);
+  clearTimeout(w.timer);
+  if (msg.error) w.reject(new Error(msg.error));
+  else w.resolve(msg.data);
+}
 
 // --- WebSocket connection ---
 
@@ -267,6 +308,7 @@ function connect() {
     console.log('[chrome-bridge] Disconnected from MCP server');
     ws = null;
     serverVersion = null;
+    for (const [id, w] of reportWaits) { clearTimeout(w.timer); w.reject(new Error('server disconnected')); reportWaits.delete(id); }
     setConnectionState(refusedBy ? 'refused' : 'disconnected');
     scheduleReconnect();
   };
@@ -282,6 +324,12 @@ function connect() {
       msg = JSON.parse(event.data);
     } catch {
       console.error('[chrome-bridge] Invalid JSON from server');
+      return;
+    }
+
+    // Risposta a una richiesta del popup (tasto Diagnostica), non un comando
+    if (msg.type === 'report_result') {
+      settleReport(msg);
       return;
     }
 

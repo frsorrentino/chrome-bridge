@@ -104,7 +104,9 @@ $('reconnect').addEventListener('click', () => {
   chrome.runtime.sendMessage({ type: 'reconnect' }, () => {});
 });
 
-$('diagnostics').addEventListener('click', async () => {
+// --- Diagnostica: propone l'invio delle segnalazioni (report_request al server);
+// senza server, o con un server che non sa rispondere, copia il JSON come prima.
+async function copyDiagnostics() {
   const d = lastData || {};
   const report = globalThis.__cbTelemetry.buildDiagnostics({
     extensionVersion: d.extensionVersion || chrome.runtime.getManifest().version,
@@ -119,8 +121,65 @@ $('diagnostics').addEventListener('click', async () => {
     recentErrors: d.stats?.recentErrors ?? [],
   });
   await navigator.clipboard.writeText(report);
-  $('diagnostics').textContent = '✓ Copiato';
-  setTimeout(() => { $('diagnostics').textContent = '⧉ Diagnostica'; }, 1500);
+}
+
+let reportIds = [];
+
+function showReport({ text, send = false, show = false, hint = false, close = 'Not now', link = null, draft = null }) {
+  $('report').hidden = false;
+  $('report-text').textContent = text;
+  $('report-hint').hidden = !hint;
+  $('report-send').hidden = !send;
+  $('report-send').disabled = false;
+  $('report-show').hidden = !show;
+  $('report-close').textContent = close;
+  $('report-link').hidden = !link;
+  if (link) $('report-link').dataset.url = link;
+  if (draft != null) $('report-draft').textContent = draft;
+  $('report-draft').hidden = true;
+}
+
+const askSw = (msg) => new Promise((resolve) => {
+  chrome.runtime.sendMessage(msg, (r) => resolve(r || { ok: false, error: chrome.runtime.lastError?.message || 'no answer' }));
+});
+
+$('diagnostics').addEventListener('click', async () => {
+  showReport({ text: 'Checking error reports…', close: 'Close' });
+  const r = await askSw({ type: 'reportSummary' });
+  if (!r.ok) {
+    await copyDiagnostics().catch(() => {});
+    const why = r.error === 'server not connected' ? 'Server not connected' : r.error;
+    showReport({ text: `${why}. Diagnostics copied to the clipboard instead.`, close: 'Close' });
+    return;
+  }
+  const s = r.data || {};
+  reportIds = s.ids || [];
+  if (!s.count) { showReport({ text: 'No errors to report.', close: 'Close' }); return; }
+  const line = globalThis.__cbTelemetry.reportLine(s);
+  const draft = `${s.title || ''}\n\n${s.body || ''}`;
+  if (!s.sendable) {
+    showReport({ text: `${line}. Anonymous sending is turned off in the claude-observe config.`, show: true, close: 'Close', draft });
+    return;
+  }
+  showReport({ text: `${line}. Send them anonymously to the maintainer?`, send: true, show: true, hint: true, draft });
+});
+
+$('report-show').addEventListener('click', () => { $('report-draft').hidden = !$('report-draft').hidden; });
+$('report-close').addEventListener('click', () => { $('report').hidden = true; });
+$('report-link').addEventListener('click', (e) => {
+  e.preventDefault();
+  if ($('report-link').dataset.url) chrome.tabs.create({ url: $('report-link').dataset.url });
+});
+$('report-send').addEventListener('click', async () => {
+  $('report-send').disabled = true;
+  $('report-text').textContent = 'Sending…';
+  const r = await askSw({ type: 'reportSend', ids: reportIds });
+  if (!r.ok) {
+    showReport({ text: `Not sent: ${r.error}`, send: true, show: true, close: 'Close' });
+    return;
+  }
+  const url = /^https:\/\/github\.com\//.test(r.data?.url || '') ? r.data.url : null;
+  showReport({ text: `Sent ${r.data?.sent ?? 0}, thanks.`, close: 'Close', link: url });
 });
 
 // --- Richiesta di recensione: una sola, «Più tardi» al massimo una volta ---

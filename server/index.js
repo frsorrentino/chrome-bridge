@@ -13,7 +13,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { WSManager } from './ws-manager.js';
 import { registerTools } from './tools.js';
 import { createObserver } from './observe.js';
-import { createOfferer } from './observe-offer.js';
+import { createOfferer, popupReport } from './observe-offer.js';
 import { BRANDED_CHROME_HINT, launchBrowser } from './launcher.js';
 import { INSTRUCTIONS } from './instructions.js';
 import { DEFAULT_PORT, VERSION } from './protocol.js';
@@ -154,6 +154,9 @@ async function main() {
   // Senza il plugin il server propone anche l'invio delle note, all'utente e
   // solo dopo il suo sì (server/observe-offer.js); col plugin lo fa l'hook.
   const offer = observe ? createOfferer({ server: mcpServer.server, version: VERSION }) : null;
+  // Il tasto Diagnostica del popup: conta e invia le segnalazioni su click
+  // dell'utente, col plugin o senza (la casella è la stessa).
+  wsManager.onReportRequest = (req) => popupReport(req, { version: VERSION });
   session.tools = registerTools(mcpServer, wsManager, parseCaps(), { ...parseSecurity(), observe, offer, cdpPort: browser ? browser.cdpPort : null });
   if (offer) {
     // Alla connessione, come il SessionStart del plugin: le capability del client sono note.

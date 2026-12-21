@@ -51,5 +51,21 @@
     return true;
   }
 
-  globalThis.__cbTelemetry = { pushError, buildDiagnostics, countUse, usageReady, shouldAskReview, REVIEW_URL };
+  // Tasto Diagnostica: la riga della proposta d'invio («5 errors since 16 Dec»)
+  // e il controllo che la richiesta venga dal popup, non da una pagina o da
+  // uno script iniettato (sender.tab) né da un'altra pagina dell'estensione.
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+  function reportLine({ count, since }) {
+    const d = new Date(Number(since) * 1000);
+    return `${count} ${count === 1 ? 'error' : 'errors'} since ${d.getDate()} ${MONTHS[d.getMonth()]}`;
+  }
+
+  function fromPopup(sender, extId, popupUrl) {
+    if (!sender || sender.id !== extId || sender.tab) return false;
+    if (sender.origin && sender.origin !== new URL(popupUrl).origin) return false;
+    return sender.url === popupUrl;
+  }
+
+  globalThis.__cbTelemetry = { pushError, buildDiagnostics, countUse, usageReady, shouldAskReview, REVIEW_URL, reportLine, fromPopup };
 })();

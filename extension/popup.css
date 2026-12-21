@@ -80,6 +80,13 @@ body {
 }
 .ask-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .ask-acts .abtn { flex: 0 0 auto; padding: 5px 10px; font-size: 12px; }
+.ask-hint { display: block; margin-top: 4px; font-size: 11px; color: var(--muted); }
+.ask a { display: inline-block; margin-top: 4px; }
+.draft {
+  margin-top: 8px; max-height: 160px; overflow: auto; padding: 6px 8px;
+  border: 1px solid var(--border); border-radius: 6px;
+  font-size: 10.5px; line-height: 1.4; white-space: pre-wrap; word-break: break-word;
+}
 .fixbtn {
   margin-top: 8px; padding: 5px 12px;
   border: none; border-radius: 6px; cursor: pointer;

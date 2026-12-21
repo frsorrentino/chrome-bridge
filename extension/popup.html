@@ -60,6 +60,18 @@
     <button id="toggle-config" class="abtn icon" title="Impostazioni">⚙</button>
   </div>
 
+  <div id="report" class="ask" hidden>
+    <span id="report-text"></span>
+    <span id="report-hint" class="ask-hint" hidden>Anonymized: no parameter values, home folder or project names. No account needed.</span>
+    <a id="report-link" href="#" hidden>View the issue</a>
+    <pre id="report-draft" class="draft" hidden></pre>
+    <div class="ask-acts">
+      <button id="report-send" class="abtn primary" hidden>Send</button>
+      <button id="report-show" class="abtn" hidden>Show what is sent</button>
+      <button id="report-close" class="abtn">Not now</button>
+    </div>
+  </div>
+
   <div class="config" id="config" hidden>
     <label>Porta <input type="number" id="port" min="1" max="65535"></label>
     <label>Token <input type="password" id="token" placeholder="(nessuno)"></label>

@@ -102,10 +102,15 @@ export const MessageType = Object.freeze({
   // Handshake identificazione connessione
   EXT_INIT:   'ext_init',
   RELAY_INIT: 'relay_init',
+
+  // Richieste dell'estensione al server (popup → service worker → server):
+  // il tasto Diagnostica chiede e invia le segnalazioni (observe-offer popupReport)
+  REPORT_REQUEST: 'report_request',
+  REPORT_RESULT:  'report_result',
 });
 
 // Versione
-export const VERSION               = '1.37.1';
+export const VERSION               = '1.38.0';
 
 // Configurazione
 export const DEFAULT_PORT          = 8765;
