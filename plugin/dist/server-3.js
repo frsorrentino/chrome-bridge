@@ -866,6 +866,43 @@ function createOfferer({ server, env = process.env, version = '', cwd = process.
   };
 }
 
+// ------------------------------------------------------------------ dal popup dell'estensione
+
+/**
+ * Il tasto Diagnostica del popup (compito chrome-bridge-diagnostica-21-12):
+ * summary dice quanti errori aspettano, da quando, e la bozza esatta; send
+ * invia i soli id che il popup ha mostrato, così parte quello che l'utente ha
+ * visto. Il click nel popup è il sì dell'utente: vale anche col plugin
+ * (CHROME_BRIDGE_OBSERVE=hook, la casella la scrive l'hook) e dopo «Never»,
+ * che spegne solo le proposte. Ci arriva solo un report_request
+ * dell'estensione (ws-manager), mai un tool del modello.
+ */
+async function popupReport({ action, ids } = {}, { env = process.env, version = '', cwd = process.cwd() } = {}) {
+  const config = loadConfig(env);
+  const dir = boxDir(config, env);
+  const pend = pendingRecords(dir);
+  if (action === 'summary') {
+    if (!pend.length) return { count: 0, ids: [], sendable: Boolean(endpoint(config)) };
+    const { title, body } = draft(pend, { env, cwd, config });
+    return {
+      count: pend.length,
+      ids: pend.map((r) => r.id),
+      since: Math.min(...pend.map((r) => Number(r.first_seen || Date.now() / 1000))),
+      sendable: Boolean(endpoint(config)),
+      title, body,
+    };
+  }
+  if (action === 'send') {
+    const want = new Set(Array.isArray(ids) ? ids.map(String) : []);
+    const recs = pend.filter((r) => want.has(String(r.id)));
+    if (!recs.length) return { sent: 0 };
+    const url = await sendAndMark(dir, recs, { bare: false, version, env, cwd });
+    bump(dir, 'sent_popup');
+    return { sent: recs.length, url };
+  }
+  throw new Error(`unknown report action "${action}"`);
+}
+
 // ------------------------------------------------------------------ comando da terminale
 
 /**
@@ -937,6 +974,7 @@ const observeOffer = /*#__PURE__*/Object.freeze(/*#__PURE__*/Object.defineProper
   generalizeFiles,
   ownNames,
   pendingRecords,
+  popupReport,
   runObserveCli,
   scrubSession,
   sendAnonymous,
@@ -1189,4 +1227,4 @@ const TAIL = [
 
 const INSTRUCTIONS = [...RULES, ...TAIL].join(' ');
 
-export { BRANDED_CHROME_HINT as B, FORMAT as F, INSTRUCTIONS as I, LOCK_WAIT_MS as L, TOOL as T, createOfferer as a, BUSY as b, createObserver as c, accountName as d, appendPending as e, applyEntry as f, boxDir as g, buildEntry as h, loadConfig as i, shape as j, launchBrowser as l, markReported as m, normalize as n, observeOffer as o, rid as r, scrub as s, withDirLock as w };
+export { BRANDED_CHROME_HINT as B, FORMAT as F, INSTRUCTIONS as I, LOCK_WAIT_MS as L, TOOL as T, createOfferer as a, BUSY as b, createObserver as c, accountName as d, appendPending as e, applyEntry as f, boxDir as g, buildEntry as h, loadConfig as i, shape as j, launchBrowser as l, markReported as m, normalize as n, observeOffer as o, popupReport as p, rid as r, scrub as s, withDirLock as w };

@@ -112,10 +112,15 @@ const MessageType = Object.freeze({
   // Handshake identificazione connessione
   EXT_INIT:   'ext_init',
   RELAY_INIT: 'relay_init',
+
+  // Richieste dell'estensione al server (popup → service worker → server):
+  // il tasto Diagnostica chiede e invia le segnalazioni (observe-offer popupReport)
+  REPORT_REQUEST: 'report_request',
+  REPORT_RESULT:  'report_result',
 });
 
 // Versione
-const VERSION               = '1.37.1';
+const VERSION               = '1.38.0';
 
 // Configurazione
 const DEFAULT_PORT          = 8765;
@@ -1313,6 +1318,7 @@ class WSManager {
 
     // --- shared ---
     this.pending = new Map();    // id → { resolve, reject, timer }
+    this.onReportRequest = null; // (req) => Promise<data>: il tasto Diagnostica del popup (index.js)
   }
 
   // ─── Public API ────────────────────────────────────────────────
@@ -1732,6 +1738,13 @@ class WSManager {
       return;
     }
 
+    // Richiesta dell'estensione (tasto Diagnostica del popup): arriva solo dal
+    // socket dell'estensione, mai da un relay client, che passa da un altro gestore.
+    if (msg.type === MessageType.REPORT_REQUEST) {
+      this._answerReportRequest(msg);
+      return;
+    }
+
     // Risposta per un relay client?
     const entry = this.pendingRelay.get(msg.id);
     if (entry) {
@@ -1755,6 +1768,21 @@ class WSManager {
       pending.reject(new Error(msg.error || 'Unknown error from extension'));
     } else {
       pending.resolve(msg.data);
+    }
+  }
+
+  async _answerReportRequest(msg) {
+    const client = this.client;
+    let reply;
+    try {
+      if (typeof this.onReportRequest !== 'function') throw new Error('this chrome-bridge server cannot send reports');
+      const data = await this.onReportRequest({ action: msg.action, ids: msg.ids });
+      reply = { type: MessageType.REPORT_RESULT, id: msg.id, data };
+    } catch (e) {
+      reply = { type: MessageType.REPORT_RESULT, id: msg.id, error: String(e?.message || e) };
+    }
+    if (client && client.readyState === WebSocket.OPEN) {
+      try { client.send(JSON.stringify(reply)); } catch { /* estensione andata via */ }
     }
   }
 

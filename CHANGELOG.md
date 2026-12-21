@@ -28,6 +28,28 @@ finestra app con le sole sessioni, poi `tab_action close` sulla home (sola nel
 suo popup) la chiude subito. La finestra resta di tipo `app` e accetta schede
 nuove con `tab_action duplicate`. Il difetto (timeout muto) resta da chiudere.
 
+## 1.38.0 — 2026-12-21
+
+The Diagnostica button of the popup sends the error reports (task
+chrome-bridge-diagnostica-21-12, asked by Franz on 21/12: «cliccando dovrebbe
+apparire un prompt es. 5 errori negli ultimi tot giorni, invio segnalazioni?»).
+The extension changes: manifest 1.38.0, new Chrome Web Store package.
+
+- One click on Diagnostica shows «5 errors since 16 Dec. Send them anonymously
+  to the maintainer?» with Send, Show what is sent and Not now. The errors are
+  the ones waiting in the local claude-observe log, over days, not only the
+  last five since Chrome started.
+- Send uses the anonymous channel of the claude-observe notes (same draft,
+  same anonymization, no GitHub account) and sends only the errors the popup
+  showed; they become «reported». It works with the plugin too, and after
+  «Never», which only stops the offers.
+- Only the popup can ask: the service worker checks the sender, and the server
+  answers a report_request only on the extension's socket, never from a relay
+  client or a tool the model can call.
+- Server not connected, or older than 1.38.0: the button copies the diagnostics
+  JSON to the clipboard, as before, and says so.
+- docs/privacy.md describes the button.
+
 ## 1.37.1 — 2026-12-20
 
 The extension changes: manifest 1.37.1, new Chrome Web Store package.

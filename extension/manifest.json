@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Chrome Bridge for Claude Code – AI browser automation",
-  "version": "1.37.1",
+  "version": "1.38.0",
   "description": "Claude Code drives a tab of your own logged-in Chrome, then hands it back. AI browser automation over local MCP; 69 web-dev tools.",
   "homepage_url": "https://github.com/frsorrentino/chrome-bridge",
   "minimum_chrome_version": "135",
