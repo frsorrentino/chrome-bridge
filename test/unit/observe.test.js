@@ -64,8 +64,8 @@ test('shape tiene nomi e lunghezze, mai i valori', () => {
 test('stesso errore con numeri diversi: un record, count 2, file 0600 in cartella 0700, nessun valore', () => {
   const dir = join(mkdtempSync(join(tmpdir(), 'cb-obs-')), 'claude-observe');
   const env = { CLAUDE_CONFIG_DIR: '/x/.claude' };
-  const a = buildEntry({ name: 'navigate', args: { url: 'https://segreto.it/?q=hunter2' }, message: 'No tab with id: 11.', durationMs: 12, version: '1.19.0', env, cwd: '/w/med-systems-it' });
-  const b = buildEntry({ name: 'navigate', args: { url: 'https://segreto.it/' }, message: 'No tab with id: 99.', version: '1.19.0', env, cwd: '/w/med-systems-it' });
+  const a = buildEntry({ name: 'navigate', args: { url: 'https://segreto.it/?q=hunter2' }, message: 'No tab with id: 11.', durationMs: 12, version: '1.19.0', env, cwd: '/w/officina-prova-example' });
+  const b = buildEntry({ name: 'navigate', args: { url: 'https://segreto.it/' }, message: 'No tab with id: 99.', version: '1.19.0', env, cwd: '/w/officina-prova-example' });
   assert.equal(a.id, b.id);
   applyEntry(dir, a, {}, 1000);
   const r = applyEntry(dir, b, {}, 1001);
@@ -77,7 +77,7 @@ test('stesso errore con numeri diversi: un record, count 2, file 0600 in cartell
   assert.equal(r.source, 'server');
   assert.equal(r.call, 'mcp__chrome-bridge__navigate');
   assert.equal(r.account, '.claude');
-  assert.equal(r.project, 'med-systems-it');
+  assert.equal(r.project, 'officina-prova-example');
   assert.deepEqual(r.examples[0].input_shape, { url: 29 });
   assert.ok(!text.includes('hunter2') && !text.includes('segreto.it'), 'mai i valori dei parametri');
   assert.equal(statSync(file).mode & 0o777, 0o600);

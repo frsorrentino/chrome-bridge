@@ -1332,7 +1332,7 @@ function registerTools(server, wsManager, caps = 'all', options = {}) {
             // presets ridimensiona la finestra, non emula un dispositivo: il
             // window manager può imporre una larghezza minima o ignorare la
             // richiesta. Un'immagine desktop etichettata «mobile» porta a
-            // conclusioni sbagliate (2226 px su med-systems.it, 23/09/2026):
+            // conclusioni sbagliate (2226 px su officina-prova.example, 23/09/2026):
             // meglio nessuna immagine e una nota esplicita.
             const got = shot.viewport?.width;
             const want = PRESET_WIDTHS[preset];

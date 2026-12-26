@@ -11,7 +11,7 @@ Codice citato allo stato di `4de3bfd` (1.18.0).
 
 ## Fonti
 
-1. med-systems-it, Meta Ads Manager, Gestione eventi e landing, 22 e 23/09: `~/.claude-pixel/projects/-home-franz-Desktop-workspaces-pixelfarm-clienti-med-systems-it/memory/chrome-bridge-osservazioni.md`, 20 punti (qui M1…M20).
+1. officina-prova-example, Meta Ads Manager, Gestione eventi e landing, 22 e 23/09: memoria `chrome-bridge-osservazioni.md` del progetto, 20 punti (qui M1…M20).
 2. francescosorrentino-com, 23/09: memoria `lighthouse-macchina-lenta.md` del progetto (qui F1, F2).
 3. Già risolti in 1.18.0: `execute_js` con `timeout` e `save_to`, `get_tabs` con `closed_session_tabs`.
 
@@ -84,5 +84,5 @@ Skill `chrome-bridge` (ricette):
 
 | Data | Fonte | Punti | Stato |
 |---|---|---|---|
-| 2026-09-23 | med-systems-it (Meta) | M1–M20 | via di Franz alle 15:03 per i punti 1-6 e la documentazione: implementati, unitari 327/327, e2e in launch mode 39/39. Restano da provare dal vivo: 7 (`execCommand`), 8 (occlusione); 9 non richiesto |
+| 2026-09-23 | officina-prova-example (Meta) | M1–M20 | via di Franz alle 15:03 per i punti 1-6 e la documentazione: implementati, unitari 327/327, e2e in launch mode 39/39. Restano da provare dal vivo: 7 (`execCommand`), 8 (occlusione); 9 non richiesto |
 | 2026-09-23 | francescosorrentino-com | F1, F2 | triage fatto, solo documentazione |
