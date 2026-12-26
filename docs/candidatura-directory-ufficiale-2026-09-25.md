@@ -123,7 +123,6 @@ Cosa manca o è debole per un reviewer:
 - **Validazione del portale** su main@5645f0c: passata, 0 blocchi, 10 warning, 21 policy hold (npx pinnato, lockfile, `allowed-tools` di commands/observe.md, 9 immagini/font, 8 «credential from the user's machine», observe/observe.py non seguibile). Warning: nessuna icona, 8 «download-and-run command» nei docs, symlink `.claude/skills/chrome-bridge`, nessun `privacyPolicyUrl` in plugin.json.
 - **Scelte nel modulo:** Listed on = Claude Code, Cowork (Claude apps tolto: lì arriverebbe solo la skill). Data handling = Reads only · Yes, listed in README · Not retained · No. Compliance: 4 dichiarazioni, contact email personale di Franz. Auto-publish: acceso, ma «doesn't apply for now» finché un reviewer pubblica.
 - **Webhook push GitHub:** creato con `gh api` (hook id 685862626, evento push, content type json). Payload URL `https://api.anthropic.com/directory-webhooks/github/d4f0efb8-5a35-479e-bead-672c10630a6b/frsorrentino/chrome-bridge`; **segreto in `~/.config/chrome-bridge/directory-webhook.env` (0600)**, mai nel repo. Se perso: Settings → Rotate secret nel portale, poi aggiornare il hook.
-- **Screenshot:** docs/history/directory-review-2026-09-25-top.png, docs/history/directory-review-2026-09-25.png.
 
 ## 8. Da fare nella prossima release (trovato dal validatore)
 
