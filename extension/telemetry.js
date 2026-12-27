@@ -54,11 +54,9 @@
   // Tasto Diagnostica: la riga della proposta d'invio («5 errors since 16 Dec»)
   // e il controllo che la richiesta venga dal popup, non da una pagina o da
   // uno script iniettato (sender.tab) né da un'altra pagina dell'estensione.
-  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-  function reportLine({ count, since }) {
+  function reportLine({ count, since }, strings) {
     const d = new Date(Number(since) * 1000);
-    return `${count} ${count === 1 ? 'error' : 'errors'} since ${d.getDate()} ${MONTHS[d.getMonth()]}`;
+    return strings.errorsSince(count, d.getDate(), strings.months[d.getMonth()]);
   }
 
   function fromPopup(sender, extId, popupUrl) {

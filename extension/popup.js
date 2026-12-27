@@ -1,8 +1,9 @@
 const $ = (id) => document.getElementById(id);
 
-const { pick, applyStrings } = globalThis.__cbI18n;
+const { pick, defaultLang, applyStrings } = globalThis.__cbI18n;
 let lang = 'en';
 let currentState = 'disconnected';
+let report = { text: () => '', close: 'notNow' }; // text is a function: a language switch redraws it
 const t = (key) => pick(lang)[key];
 
 function renderState(state) {
@@ -26,6 +27,7 @@ function setLang(next) {
   applyStrings(document, lang);
   renderState(currentState);
   $('st-last-ago').textContent = agoLabel(lastData?.stats?.lastToolTs);
+  renderReportText();
 }
 
 function renderPopupData(d) {
@@ -85,7 +87,7 @@ function renderPageInfo(info) {
 }
 
 // --- Caricamento iniziale ---
-chrome.storage.local.get({ lang: 'en' }, (cfg) => setLang(cfg.lang));
+chrome.storage.local.get({ lang: defaultLang(chrome.i18n.getUILanguage()) }, (cfg) => setLang(cfg.lang));
 $('lang').addEventListener('change', () => {
   chrome.storage.local.set({ lang: $('lang').value });
   setLang($('lang').value);
@@ -136,14 +138,19 @@ async function copyDiagnostics() {
 
 let reportIds = [];
 
-function showReport({ text, send = false, show = false, hint = false, close = 'Not now', link = null, draft = null }) {
+function renderReportText() {
+  $('report-text').textContent = report.text();
+  $('report-close').textContent = t(report.close);
+}
+
+function showReport({ text, send = false, show = false, hint = false, close = 'notNow', link = null, draft = null }) {
+  report = { text, close };
+  renderReportText();
   $('report').hidden = false;
-  $('report-text').textContent = text;
   $('report-hint').hidden = !hint;
   $('report-send').hidden = !send;
   $('report-send').disabled = false;
   $('report-show').hidden = !show;
-  $('report-close').textContent = close;
   $('report-link').hidden = !link;
   if (link) $('report-link').dataset.url = link;
   if (draft != null) $('report-draft').textContent = draft;
@@ -151,28 +158,28 @@ function showReport({ text, send = false, show = false, hint = false, close = 'N
 }
 
 const askSw = (msg) => new Promise((resolve) => {
-  chrome.runtime.sendMessage(msg, (r) => resolve(r || { ok: false, error: chrome.runtime.lastError?.message || 'no answer' }));
+  chrome.runtime.sendMessage(msg, (r) => resolve(r || { ok: false, error: chrome.runtime.lastError?.message || t('noAnswer') }));
 });
 
 $('diagnostics').addEventListener('click', async () => {
-  showReport({ text: 'Checking error reports…', close: 'Close' });
+  showReport({ text: () => t('checking'), close: 'close' });
   const r = await askSw({ type: 'reportSummary' });
   if (!r.ok) {
     await copyDiagnostics().catch(() => {});
-    const why = r.error === 'server not connected' ? 'Server not connected' : r.error;
-    showReport({ text: `${why}. Diagnostics copied to the clipboard instead.`, close: 'Close' });
+    const why = () => (r.error === 'server not connected' ? t('noServer') : r.error);
+    showReport({ text: () => t('copiedInstead')(why()), close: 'close' });
     return;
   }
   const s = r.data || {};
   reportIds = s.ids || [];
-  if (!s.count) { showReport({ text: 'No errors to report.', close: 'Close' }); return; }
-  const line = globalThis.__cbTelemetry.reportLine(s);
+  if (!s.count) { showReport({ text: () => t('noErrors'), close: 'close' }); return; }
+  const line = () => globalThis.__cbTelemetry.reportLine(s, pick(lang));
   const draft = `${s.title || ''}\n\n${s.body || ''}`;
   if (!s.sendable) {
-    showReport({ text: `${line}. Anonymous sending is turned off in the claude-observe config.`, show: true, close: 'Close', draft });
+    showReport({ text: () => t('sendingOff')(line()), show: true, close: 'close', draft });
     return;
   }
-  showReport({ text: `${line}. Send them anonymously to the maintainer?`, send: true, show: true, hint: true, draft });
+  showReport({ text: () => t('askSend')(line()), send: true, show: true, hint: true, draft });
 });
 
 $('report-show').addEventListener('click', () => { $('report-draft').hidden = !$('report-draft').hidden; });
@@ -183,14 +190,15 @@ $('report-link').addEventListener('click', (e) => {
 });
 $('report-send').addEventListener('click', async () => {
   $('report-send').disabled = true;
-  $('report-text').textContent = 'Sending…';
+  report.text = () => t('sending');
+  renderReportText();
   const r = await askSw({ type: 'reportSend', ids: reportIds });
   if (!r.ok) {
-    showReport({ text: `Not sent: ${r.error}`, send: true, show: true, close: 'Close' });
+    showReport({ text: () => t('notSent')(r.error), send: true, show: true, close: 'close' });
     return;
   }
   const url = /^https:\/\/github\.com\//.test(r.data?.url || '') ? r.data.url : null;
-  showReport({ text: `Sent ${r.data?.sent ?? 0}, thanks.`, close: 'Close', link: url });
+  showReport({ text: () => t('sent')(r.data?.sent ?? 0), close: 'close', link: url });
 });
 
 // --- Richiesta di recensione: una sola, «Più tardi» al massimo una volta ---
