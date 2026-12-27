@@ -18,8 +18,10 @@ import { applyEntry, buildEntry, loadConfig, boxDir, TOOL } from '../../server/o
 import { popupReport } from '../../server/observe-offer.js';
 import { WSManager } from '../../server/ws-manager.js';
 import '../../extension/telemetry.js';
+import '../../extension/popup-i18n.js';
 
 const { reportLine, fromPopup } = globalThis.__cbTelemetry;
+const { en, it } = globalThis.__cbI18n.STRINGS;
 
 async function fakeEndpoint() {
   const posts = [];
@@ -184,8 +186,10 @@ test('report_request da un relay client non arriva al gestore', async () => {
 
 test('reportLine: «N errors since D Mon», singolare per 1', () => {
   const since = new Date(2026, 11, 16, 10, 0).getTime() / 1000;
-  assert.equal(reportLine({ count: 5, since }), '5 errors since 16 Dec');
-  assert.equal(reportLine({ count: 1, since }), '1 error since 16 Dec');
+  assert.equal(reportLine({ count: 5, since }, en), '5 errors since 16 Dec');
+  assert.equal(reportLine({ count: 1, since }, en), '1 error since 16 Dec');
+  assert.equal(reportLine({ count: 5, since }, it), '5 errori dal 16 dic');
+  assert.equal(reportLine({ count: 1, since: since - 8 * 86400 }, it), "1 errore dall'8 dic");
 });
 
 test('fromPopup: solo il popup dell\'estensione, mai una scheda né un\'altra pagina', () => {
