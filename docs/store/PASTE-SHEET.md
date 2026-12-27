@@ -49,7 +49,7 @@ The execute_js tool additionally requires enabling the "Allow user scripts" togg
 
 PRIVACY
 
-Everything stays on your machine. The extension talks only to localhost — no remote servers, no analytics, no data collection. Privacy policy: https://frsorrentino.github.io/chrome-bridge/privacy
+The extension talks only to localhost — no remote servers, no analytics, no data collection. An error report leaves your computer only if you choose to send it. Privacy policy: https://frsorrentino.github.io/chrome-bridge/privacy
 ```
 
 **Category:** Developer Tools

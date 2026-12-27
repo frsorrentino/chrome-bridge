@@ -30,7 +30,7 @@ Pasted by hand in the Developer Console (the API does not cover listing texts), 
 
 Chrome Bridge for Claude Code connects Claude Code, Anthropic's coding agent in your terminal, to the Chrome you already use: your tabs, signed in. Claude Code borrows a tab, works in it and hands it back. When a step needs you (a login, a 2FA code, a CAPTCHA, a choice), a banner in the page asks you, and the agent continues after you. It never types your credentials.
 
-AI browser automation without a second browser: no headless instance, no debugging port, no cloud relay. The open-source chrome-bridge MCP server on your machine talks to this extension over a local WebSocket (localhost:8765), and nothing leaves your computer.
+AI browser automation without a second browser: no headless instance, no debugging port, no cloud relay. The open-source chrome-bridge MCP server on your machine talks to this extension over a local WebSocket (localhost:8765).
 
 Built to spend few tokens: the agent acts on compact element references instead of screenshots, tables are filtered and paginated before they reach the model, and every output is capped.
 
@@ -52,7 +52,7 @@ This extension is the browser half of the open-source chrome-bridge MCP server. 
 Several extensions share the "Chrome Bridge" name. This one is published by Francesco Sorrentino, and its source is github.com/frsorrentino/chrome-bridge.
 
 PRIVACY
-The extension talks only to localhost: no remote server, no analytics, no data collection. Privacy policy: https://frsorrentino.github.io/chrome-bridge/privacy
+The extension talks only to localhost: no remote server, no analytics, no data collection. An error report leaves your computer only if you choose to send it. Privacy policy: https://frsorrentino.github.io/chrome-bridge/privacy
 
 Chrome Bridge for Claude Code is an independent project, not affiliated with or endorsed by Anthropic or Google. Claude and Claude Code are trademarks of Anthropic.
 
