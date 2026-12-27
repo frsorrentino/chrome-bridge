@@ -39,9 +39,9 @@ extension changes: manifest 1.38.1, new Chrome Web Store package.
   tab may be busy, crashed or showing a modal dialog». The time in the queue now
   counts: every capture answers within about 14 s and says that the window is
   not rendering, or that another capture of the same window is still running.
-  It applies to screenshot, element_screenshot, screenshot_diff and
-  full_page_screenshot; captures of a window that renders take the same time as
-  before.
+  It applies to screenshot, element_screenshot and screenshot_diff;
+  full_page_screenshot follows the same rule with its own limit, 115 s. Captures
+  of a window that renders take the same time as before.
 
 ## 1.38.0 — 2026-12-21
 
