@@ -28,6 +28,21 @@ finestra app con le sole sessioni, poi `tab_action close` sulla home (sola nel
 suo popup) la chiude subito. La finestra resta di tipo `app` e accetta schede
 nuove con `tab_action duplicate`. Il difetto (timeout muto) resta da chiudere.
 
+## 1.38.1 — 2026-12-27
+
+One fix from the claude-observe notes (task chrome-bridge-observe-27-12). The
+extension changes: manifest 1.38.1, new Chrome Web Store package.
+
+- Two screenshots at the same time on tabs of one window that is not rendering:
+  the first failed after 10 s with the real cause, the second had spent those
+  10 s in the queue of the window and hit the 15 s transport timeout, with «the
+  tab may be busy, crashed or showing a modal dialog». The time in the queue now
+  counts: every capture answers within about 14 s and says that the window is
+  not rendering, or that another capture of the same window is still running.
+  It applies to screenshot, element_screenshot, screenshot_diff and
+  full_page_screenshot; captures of a window that renders take the same time as
+  before.
+
 ## 1.38.0 — 2026-12-21
 
 The Diagnostica button of the popup sends the error reports (task
