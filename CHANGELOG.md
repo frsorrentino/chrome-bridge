@@ -28,6 +28,21 @@ finestra app con le sole sessioni, poi `tab_action close` sulla home (sola nel
 suo popup) la chiude subito. La finestra resta di tipo `app` e accetta schede
 nuove con `tab_action duplicate`. Il difetto (timeout muto) resta da chiudere.
 
+## 1.39.0 — 2026-12-27
+
+The popup speaks English or Italian (pull request #10 by @lidanthedev, thank
+you; task chrome-bridge-pr-10-27-12). The extension changes: manifest 1.39.0,
+new Chrome Web Store package. No new permission.
+
+- With no saved choice the popup follows the browser's language: Italian when
+  it is Italian, English otherwise. Before, most of the popup was Italian only.
+- ⚙ → Language switches it by hand, at once and without losing the connection
+  state; the choice stays.
+- The review request and the error-report box, English only until now, are
+  translated too.
+- All the strings are in extension/popup-i18n.js; a test fails when a key is
+  missing in one of the two languages.
+
 ## 1.38.1 — 2026-12-27
 
 One fix from the claude-observe notes (task chrome-bridge-observe-27-12). The
