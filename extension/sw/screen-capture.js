@@ -13,13 +13,19 @@ import { tabEdit } from '../lib/tab-edit.js';
 // 520 ms invece di far comparire MAX_CAPTURE_VISIBLE_TAB_CALLS_PER_SECOND al
 // secondo screenshot ravvicinato (trovato dal bench di latenza, 2026-09-11).
 const paceCapture = createPacer();
+const CAPTURE_LIMIT_MS = 10000;
+// Tempo totale di un comando di cattura dal suo arrivo, attesa in coda
+// compresa: sta sotto SCREENSHOT_TIMEOUT_MS del server (15 s), altrimenti
+// vince il messaggio generico del trasporto («the tab may be busy»).
+const CAPTURE_BUDGET_MS = 14000;
 
-async function captureVisible(windowId, options = { format: 'png' }) {
+async function captureVisible(windowId, deadline, options = { format: 'png' }) {
   await paceCapture();
+  const limit = Math.max(500, Math.min(CAPTURE_LIMIT_MS, deadline - Date.now()));
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
-      reject(new Error('Capture timed out after 10s: the window is not rendering frames (fully occluded, minimized, or frozen). Bring the Chrome window at least partially on screen and retry.'));
-    }, 10000);
+      reject(new Error(`Capture timed out after ${Math.round(limit / 100) / 10}s: the window is not rendering frames (fully occluded, minimized, or frozen). Bring the Chrome window at least partially on screen and retry.`));
+    }, limit);
     chrome.tabs.captureVisibleTab(windowId, options).then(
       (dataUrl) => { clearTimeout(timer); resolve(dataUrl); },
       (err) => {
@@ -59,9 +65,9 @@ export async function pageHidden(tabId) {
 // cioè un'immagine vecchia senza nessun avviso (osservato il 28/09/2026: modulo
 // già compilato, screenshot con i campi vuoti). Su chrome:// lo script non entra
 // e pageHidden dice false: lì si cattura come prima.
-export async function captureVisibleOf(tab) {
+export async function captureVisibleOf(tab, deadline = Infinity) {
   if (await pageHidden(tab.id)) throw new Error(`No screenshot taken: it would be a stale frame. ${HIDDEN_HINT}`);
-  return captureVisible(tab.windowId);
+  return captureVisible(tab.windowId, deadline);
 }
 
 // Esegue run(); se non risponde entro deadlineMs restituisce onTimeout. In
@@ -93,21 +99,36 @@ export async function withDeadline(tabId, deadlineMs, run, onTimeout, isNegative
 
 // Una cattura per finestra alla volta: due catture concorrenti nella stessa
 // finestra si scambiavano la scheda attiva e una poteva fotografare quella
-// dell'altra.
+// dell'altra. L'attesa in coda conta nel tempo del comando: due screenshot
+// insieme su una finestra che non disegna davano al secondo 10 s di coda e solo
+// 5 s per la cattura, e a 15 s vinceva il messaggio generico del trasporto (nota
+// observe chrome-bridg-dc11f4ed). fn riceve la scadenza da passare a
+// captureVisibleOf.
 const windowLocks = new Map();
-export async function withTabVisible(tabId, fn) {
+export async function withTabVisible(tabId, fn, { budgetMs = CAPTURE_BUDGET_MS } = {}) {
+  const deadline = Date.now() + budgetMs;
   const { windowId } = await chrome.tabs.get(tabId);
   const prev = windowLocks.get(windowId) ?? Promise.resolve();
   let release;
   const mine = new Promise((r) => { release = r; });
   const chain = prev.then(() => mine);
   windowLocks.set(windowId, chain);
-  await prev;
+  // Solo a coda finita: chi rinuncia per ultimo lascerebbe la finestra senza
+  // blocco mentre la cattura davanti a lui lavora ancora.
+  chain.then(() => { if (windowLocks.get(windowId) === chain) windowLocks.delete(windowId); });
+  let timer;
   try {
-    return await withTabVisibleUnlocked(tabId, fn);
+    // Chi rinuncia libera solo il proprio posto: chain aspetta comunque prev.
+    await Promise.race([prev, new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error(`No screenshot taken: another capture of the same window was still running after ${Math.round(budgetMs / 1000)}s. `
+        + 'Either a full_page_screenshot is in progress, or the window is not rendering frames (fully occluded, minimized, or frozen): '
+        + 'bring it at least partially on screen, wait for the other capture to return, then retry.')), budgetMs);
+    })]);
+    clearTimeout(timer);
+    return await withTabVisibleUnlocked(tabId, (tab) => fn(tab, deadline));
   } finally {
+    clearTimeout(timer);
     release();
-    if (windowLocks.get(windowId) === chain) windowLocks.delete(windowId);
   }
 }
 

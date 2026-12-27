@@ -794,12 +794,12 @@ async function cmdNavigate({ url, tab_id }) {
 async function cmdScreenshot({ tab_id }) {
   const tabId = await resolveTabId(tab_id);
 
-  const { dataUrl, viewport } = await withTabVisible(tabId, async (tab) => {
+  const { dataUrl, viewport } = await withTabVisible(tabId, async (tab, deadline) => {
     // Piccolo delay per dare tempo al rendering
     await new Promise((r) => setTimeout(r, 200));
     // tab.width/height sono il viewport in CSS px, senza script: è il sistema
     // di riferimento di element_screenshot.region.
-    return { dataUrl: await captureVisibleOf(tab), viewport: { width: tab.width, height: tab.height } };
+    return { dataUrl: await captureVisibleOf(tab, deadline), viewport: { width: tab.width, height: tab.height } };
   });
 
   const bitmap = await dataUrlToBitmap(dataUrl);
@@ -2753,7 +2753,7 @@ async function cmdFullPageScreenshot({ max_scrolls = 20, delay = 500, stitch = t
   // Chrome quota: max 2 captureVisibleTab al secondo — clamp a 500ms
   const safeDelay = Math.max(delay, 500);
 
-  const { shots, scrollHeight, viewportHeight, viewportWidth } = await withTabVisible(tabId, async (tab) => {
+  const { shots, scrollHeight, viewportHeight, viewportWidth } = await withTabVisible(tabId, async (tab, deadline) => {
     // Get page dimensions
     const dimResults = await chrome.scripting.executeScript({
       target: { tabId },
@@ -2779,7 +2779,7 @@ async function cmdFullPageScreenshot({ max_scrolls = 20, delay = 500, stitch = t
       });
       const actualY = sRes?.[0]?.result ?? target;
       await new Promise((r) => setTimeout(r, safeDelay));
-      const dataUrl = await captureVisibleOf(tab);
+      const dataUrl = await captureVisibleOf(tab, deadline);
       shots.push({ dataUrl, y: actualY });
       if (actualY + viewportHeight >= scrollHeight) break;
     }
@@ -2793,7 +2793,7 @@ async function cmdFullPageScreenshot({ max_scrolls = 20, delay = 500, stitch = t
     });
 
     return { shots, scrollHeight, viewportHeight, viewportWidth };
-  });
+  }, { budgetMs: 115000 }); // il server aspetta 120 s questo comando
 
   if (!shots.length) throw new Error('No captures (page dimensions unavailable)');
 
@@ -3128,7 +3128,7 @@ async function cmdElementScreenshot({ selector, region, scale = 1, tab_id }) {
   const tabId = await resolveTabId(tab_id);
   const zoom = Math.min(4, Math.max(1, Number(scale) || 1));
 
-  const { rect, dataUrl, tabWidth } = await withTabVisible(tabId, async (tab) => {
+  const { rect, dataUrl, tabWidth } = await withTabVisible(tabId, async (tab, deadline) => {
     let rect;
     if (selector) {
       const res = await chrome.scripting.executeScript({
@@ -3213,7 +3213,7 @@ async function cmdElementScreenshot({ selector, region, scale = 1, tab_id }) {
       // regione funziona anche su chrome:// dove executeScript è rifiutato.
       rect = { x: Number(x) || 0, y: Number(y) || 0, width, height, dpr: null };
     }
-    const dataUrl = await captureVisibleOf(tab);
+    const dataUrl = await captureVisibleOf(tab, deadline);
     return { rect, dataUrl, tabWidth: tab.width };
   });
   const bitmap = await dataUrlToBitmap(dataUrl);
@@ -4156,7 +4156,7 @@ async function imageToDiffCanvas(b64) {
 }
 
 async function captureForDiff(tabId, selector) {
-  const { cropRect, dataUrl } = await withTabVisible(tabId, async (tab) => {
+  const { cropRect, dataUrl } = await withTabVisible(tabId, async (tab, deadline) => {
     let cropRect = null;
     if (selector) {
       const res = await chrome.scripting.executeScript({
@@ -4235,7 +4235,7 @@ async function captureForDiff(tabId, selector) {
     }
 
     await new Promise((r) => setTimeout(r, 300));
-    const dataUrl = await captureVisibleOf(tab);
+    const dataUrl = await captureVisibleOf(tab, deadline);
     return { cropRect, dataUrl };
   });
   const bitmap = await dataUrlToBitmap(dataUrl);
