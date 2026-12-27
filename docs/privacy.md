@@ -43,7 +43,7 @@ No tool the model can call sends anything. Turn the offer off with `CHROME_BRIDG
 
 ### From the extension's popup (since 1.38.0)
 
-The **Diagnostica** button of the popup asks the local server how many errors are waiting and since when, and shows it in one line («5 errors since 16 Dec. Send them anonymously to the maintainer?»). **Show what is sent** shows the exact anonymized text; **Send** sends that text, and only the errors it lists, as **Send anonymously** above; **Not now** sends nothing. This works with or without the plugin, and also after **Never**, which only stops the offers: the click is your yes. A web page or a script injected into one cannot ask: the extension accepts the request only from its own popup.
+The **Diagnostics** button of the popup asks the local server how many errors are waiting and since when, and shows it in one line («5 errors since 16 Dec. Send them anonymously to the maintainer?»). **Show what is sent** shows the exact anonymized text; **Send** sends that text, and only the errors it lists, as **Send anonymously** above; **Not now** sends nothing. This works with or without the plugin, and also after **Never**, which only stops the offers: the click is your yes. A web page or a script injected into one cannot ask: the extension accepts the request only from its own popup.
 
 The extension itself still talks only to `localhost`: the report leaves from the server process on your computer, as in the other cases. If the server is not connected, the button copies the diagnostics to your clipboard instead, as before 1.38.0.
 
