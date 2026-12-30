@@ -1578,6 +1578,40 @@ async function startFixture() {
   return http;
 }
 
+// Tutto quello che la prova crea sta in una cartella sola, tolta alla fine. Su Linux
+// ci finiscono anche i download: Chrome prende la cartella da XDG_CONFIG_HOME/user-dirs.dirs.
+let sandbox = null;
+const FIXTURE_DOWNLOAD = /^(plain|dalla pagina|dal server)( \(\d+\))?\.(csv|bin)$/;
+
+async function userDownloads() {
+  const { readFile, readdir } = await import('node:fs/promises');
+  const { homedir } = await import('node:os');
+  const { join } = await import('node:path');
+  let dir = join(homedir(), 'Downloads');
+  try {
+    const m = (await readFile(join(homedir(), '.config', 'user-dirs.dirs'), 'utf8')).match(/^XDG_DOWNLOAD_DIR="(.+)"/m);
+    if (m) dir = m[1].replace('$HOME', homedir());
+  } catch { /* niente user-dirs: resta ~/Downloads */ }
+  try { return (await readdir(dir)).filter((n) => FIXTURE_DOWNLOAD.test(n)).map((n) => join(dir, n)); } catch { return []; }
+}
+
+async function openSandbox() {
+  const { mkdir, mkdtemp, writeFile } = await import('node:fs/promises');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  sandbox = await mkdtemp(join(tmpdir(), 'cb-e2e-'));
+  await mkdir(join(sandbox, 'config'));
+  await mkdir(join(sandbox, 'download'));
+  await writeFile(join(sandbox, 'config', 'user-dirs.dirs'), `XDG_DOWNLOAD_DIR="${join(sandbox, 'download')}"\n`);
+  process.env.TMPDIR = sandbox;
+  process.env.XDG_CONFIG_HOME = join(sandbox, 'config');
+}
+
+async function closeSandbox() {
+  const { rm } = await import('node:fs/promises');
+  await rm(sandbox, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+}
+
 async function main() {
   console.log('=== Chrome Bridge DevTools Test ===\n');
   const fixture = await startFixture();
@@ -1585,7 +1619,11 @@ async function main() {
   wsManager = new WSManager(PORT);
   await wsManager.start();
   let browser = null;
-  if (LAUNCH) browser = await launchBrowser({ port: PORT, headless: HEADLESS });
+  const leftBefore = await userDownloads();
+  if (LAUNCH) {
+    await openSandbox();
+    browser = await launchBrowser({ port: PORT, headless: HEADLESS });
+  }
 
   try {
     await waitForConnection();
@@ -1694,6 +1732,12 @@ async function main() {
       await testWebmcp();
     }
 
+    const left = (await userDownloads()).filter((n) => !leftBefore.includes(n));
+    // Senza --launch il browser è quello di chi prova, con la sua cartella: si toglie quello che la prova ci ha messo.
+    if (!LAUNCH) { const { rm } = await import('node:fs/promises'); for (const f of left.splice(0)) await rm(f, { force: true }); }
+    if (left.length) fail('nessun residuo nella cartella Download di chi lancia la prova', left.join(', '));
+    else ok('nessun residuo nella cartella Download di chi lancia la prova');
+
     console.log(`\n=== Results: ${passed}/${passed + failed} passed ===`);
     if (failed > 0) {
       console.log('\nFailed tests:');
@@ -1705,6 +1749,7 @@ async function main() {
     try { if (browser) await browser.stop(); } catch {}
     await wsManager.stop();
     fixture.close();
+    if (sandbox) await closeSandbox();
   }
 
   process.exit(failed > 0 ? 1 : 0);
